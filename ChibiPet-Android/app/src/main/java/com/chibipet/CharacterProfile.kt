@@ -58,7 +58,18 @@ data class CharacterProfile(
             outfitId=json.optString("outfitId", "default"),
             accessoryIds=readStrings(json, "accessoryIds")
         )
-        fun starter(name:String="Mimi", generation:Int=0, parents:List<String> = emptyList()) =
+        fun shiranui() = CharacterProfile(
+            id=UUID.randomUUID().toString(), name="Shiranui",
+            personality="Anggun, percaya diri, hangat, sedikit jahil, dan menyukai tarian.",
+            voiceId="shiranui_chibi", lifeStage="adult", generation=0,
+            parentIds=emptyList(), relationship=10, memorySummary="",
+            hairColor=0xFF8E263D, outfitColor=0xFFE84A55, accentColor=0xFFFFC66D,
+            originType="onmyoji_shiranui", traits=listOf("penari", "api", "anggun"),
+            skinColor=0xFFFFE0D0, outfitId="shiranui_kimono",
+            accessoryIds=listOf("gold_hairpin", "ribbon")
+        )
+
+        fun starter(name:String="Chibi", generation:Int=0, parents:List<String> = emptyList()) =
             CharacterProfile(
                 id=UUID.randomUUID().toString(), name=name,
                 personality="Ramah, ceria, penyayang, dan ingin tahu",
