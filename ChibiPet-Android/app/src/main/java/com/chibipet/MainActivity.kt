@@ -1,8 +1,11 @@
 package com.chibipet
 import android.app.Activity
+import android.Manifest
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.RecognitionListener
 import android.speech.tts.TextToSpeech
 import android.app.AlertDialog
 import android.content.Intent
@@ -23,7 +26,9 @@ class MainActivity : Activity() {
     private lateinit var rosterInfo: TextView
     private var speechOutput: TextToSpeech? = null
     private var speechReady = false
-    private val voiceRequestCode = 4102
+    private var speechRecognizer: SpeechRecognizer? = null
+    private var voiceDialog: AlertDialog? = null
+    private var voiceStatus: TextView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -191,21 +196,100 @@ class MainActivity : Activity() {
 
 
     private fun startVoiceInput() {
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), VOICE_PERMISSION_REQUEST)
+            return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            speak("Fitur pengenalan suara belum tersedia di perangkat ini.")
+            return
+        }
+        showVoiceListeningUi()
+        val recognizer = SpeechRecognizer.createSpeechRecognizer(this)
+        speechRecognizer = recognizer
+        recognizer.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) { voiceStatus?.text = "Aku mendengarkan…" }
+            override fun onBeginningOfSpeech() { voiceStatus?.text = "Silakan lanjutkan, aku menyimak." }
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() { voiceStatus?.text = "Sebentar, kupahami dulu…" }
+            override fun onError(error: Int) {
+                voiceStatus?.text = if (error == SpeechRecognizer.ERROR_NO_MATCH ||
+                    error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) "Belum terdengar jelas. Coba lagi ya." else "Suara belum bisa diproses. Coba lagi."
+                releaseRecognizer()
+            }
+            override fun onResults(results: Bundle?) {
+                val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                releaseRecognizer()
+                voiceDialog?.dismiss()
+                voiceDialog = null
+                if (!phrase.isNullOrBlank()) executeVoiceCommand(phrase.lowercase(Locale("id", "ID")))
+                else speak("Aku belum menangkap perintahnya.")
+            }
+            override fun onPartialResults(partialResults: Bundle?) {
+                val phrase = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                if (!phrase.isNullOrBlank()) voiceStatus?.text = "Aku dengar: $phrase"
+            }
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+        })
+        val listenIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Ucapkan perintah untuk Chibi Pet")
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
         }
-        try { startActivityForResult(intent, voiceRequestCode) }
-        catch (_: Exception) { speak("Fitur pengenalan suara belum tersedia di perangkat ini.") }
+        try { recognizer.startListening(listenIntent) }
+        catch (_: Exception) {
+            releaseRecognizer()
+            voiceDialog?.dismiss()
+            voiceDialog = null
+            speak("Fitur pengenalan suara belum bisa dimulai.")
+        }
     }
 
-    @Deprecated("Uses the system speech recognition activity for broad Android compatibility")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != voiceRequestCode || resultCode != RESULT_OK) return
-        val phrase = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        if (!phrase.isNullOrBlank()) executeVoiceCommand(phrase.lowercase(Locale("id", "ID")))
+    private fun showVoiceListeningUi() {
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(24), dp(24), dp(24), dp(12))
+        }
+        content.addView(TextView(this).apply {
+            text = "🎙"; textSize = 34f; gravity = Gravity.CENTER
+        })
+        voiceStatus = TextView(this).apply {
+            text = "Menyiapkan mikrofon…"; textSize = 16f; gravity = Gravity.CENTER
+            setPadding(0, dp(12), 0, dp(16))
+        }
+        content.addView(voiceStatus)
+        content.addView(Button(this).apply {
+            text = "Batal"
+            setOnClickListener {
+                releaseRecognizer()
+                voiceDialog?.dismiss()
+                voiceDialog = null
+            }
+        })
+        voiceDialog = AlertDialog.Builder(this)
+            .setTitle("Chibi Pet mendengarkan")
+            .setView(content)
+            .setOnCancelListener { releaseRecognizer(); voiceDialog = null }
+            .create()
+        voiceDialog?.show()
+    }
+
+    private fun releaseRecognizer() {
+        speechRecognizer?.cancel()
+        speechRecognizer?.destroy()
+        speechRecognizer = null
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == VOICE_PERMISSION_REQUEST && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            startVoiceInput()
+        } else if (requestCode == VOICE_PERMISSION_REQUEST) {
+            speak("Izin mikrofon diperlukan agar aku bisa mendengar perintahmu.")
+        }
     }
 
     private fun executeVoiceCommand(command: String) {
@@ -281,6 +365,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        releaseRecognizer()
+        voiceDialog?.dismiss()
         speechOutput?.stop()
         speechOutput?.shutdown()
         speechOutput = null
@@ -289,5 +375,8 @@ class MainActivity : Activity() {
 
     private fun startPet() { startService(Intent(this, PetOverlayService::class.java)); moveTaskToBack(true) }
 
-    companion object { const val EXTRA_START_VOICE = "com.chibipet.extra.START_VOICE" }
+    companion object {
+        const val EXTRA_START_VOICE = "com.chibipet.extra.START_VOICE"
+        private const val VOICE_PERMISSION_REQUEST = 4103
+    }
 }
