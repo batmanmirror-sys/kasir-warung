@@ -195,6 +195,5 @@ class ChibiCharacterView(context: Context, private var profile: CharacterProfile
         }
         p.style = Paint.Style.FILL
         canvas.restore()
-        canvas.restore()
     }
 }
