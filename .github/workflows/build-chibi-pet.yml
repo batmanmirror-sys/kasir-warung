@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - chibi-pet
+      - main
     paths:
-      - "ChibiPet-Android/**"
+      - ".github/workflows/build-chibi-pet.yml"
 
 permissions:
   contents: read
