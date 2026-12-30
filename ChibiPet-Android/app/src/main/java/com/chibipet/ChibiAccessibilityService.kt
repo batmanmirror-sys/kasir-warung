@@ -49,18 +49,8 @@ class ChibiAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
-    private fun isFinancialOrSensitiveApp(packageName: String?): Boolean {
-        if (packageName.isNullOrBlank()) return true
-        val p = packageName.lowercase()
-        val blockedFragments = listOf(
-            "bank", "bca", "bni", "bri", "mandiri", "btn", "bsi", "cimb",
-            "danamon", "permata", "jago", "blu", "seabank", "neo",
-            "gopay", "gojek", "dana", "ovo", "shopee", "linkaja", "grab", "tokopedia", "paylater",
-            "wallet", "payment", "finance", "fintech", "investment",
-            "bibit", "bareksa", "ajaib", "stockbit", "kredivo", "akulaku", "modalku", "indodax", "pintu", "pluang"
-        )
-        return blockedFragments.any { p.contains(it) }
-    }
+    private fun isFinancialOrSensitiveApp(packageName: String?): Boolean =
+        AppSafetyPolicy.isFinancialOrSensitivePackage(packageName)
 
     companion object {
         const val ACTION_GO_HOME = "com.chibipet.action.GO_HOME"
