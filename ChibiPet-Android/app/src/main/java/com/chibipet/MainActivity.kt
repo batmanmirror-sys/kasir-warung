@@ -61,7 +61,7 @@ class MainActivity : Activity() {
             }
         }
         val note = TextView(this).apply {
-            text = "Respons musik membutuhkan izin Akses notifikasi. Chibi Pet hanya membaca status pemutaran dan judul media yang disediakan Android; tidak merekam audio."
+            text = "Izin Akses notifikasi diperlukan Android untuk membaca sesi media. Izin sistem ini secara teknis juga memberi akses ke notifikasi, tetapi Chibi Pet saat ini tidak membaca atau menyimpan isi notifikasi. Aplikasi hanya mengambil status pemutaran dan judul media; tidak merekam audio."
             textSize = 13f
             gravity = Gravity.CENTER
             setPadding(0, dp(24), 0, 0)
