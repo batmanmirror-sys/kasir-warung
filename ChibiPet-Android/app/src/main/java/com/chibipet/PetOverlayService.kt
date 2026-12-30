@@ -12,7 +12,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.PixelFormat
 import android.os.IBinder
-import android.os.Build
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
