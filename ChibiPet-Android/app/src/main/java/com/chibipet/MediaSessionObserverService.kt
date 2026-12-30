@@ -1,11 +1,13 @@
 package com.chibipet
 
-import android.content.Intent
 import android.content.ComponentName
-import android.media.session.MediaSessionManager
+import android.content.Intent
 import android.media.MediaMetadata
 import android.media.session.MediaController
+import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.os.Handler
+import android.os.Looper
 import android.service.notification.NotificationListenerService
 
 /**
@@ -14,19 +16,30 @@ import android.service.notification.NotificationListenerService
  */
 class MediaSessionObserverService : NotificationListenerService() {
     private var activeController: MediaController? = null
+    private var sessionManager: MediaSessionManager? = null
 
     private val callback = object : MediaController.Callback() {
-        override fun onPlaybackStateChanged(state: PlaybackState?) {
-            publishState(state)
-        }
-
-        override fun onMetadataChanged(metadata: MediaMetadata?) {
+        override fun onPlaybackStateChanged(state: PlaybackState?) = publishState(state)
+        override fun onMetadataChanged(metadata: MediaMetadata?) =
             publishState(activeController?.playbackState)
-        }
+    }
+
+    private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { sessions ->
+        refreshSessions(sessions)
     }
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        sessionManager = getSystemService(MEDIA_SESSION_SERVICE) as MediaSessionManager
+        try {
+            sessionManager?.addOnActiveSessionsChangedListener(
+                sessionsListener,
+                ComponentName(packageName, javaClass.name),
+                Handler(Looper.getMainLooper())
+            )
+        } catch (_: SecurityException) {
+            // Notification access may have been revoked while the service reconnects.
+        }
         refreshSessions()
     }
 
@@ -39,17 +52,22 @@ class MediaSessionObserverService : NotificationListenerService() {
     }
 
     override fun onListenerDisconnected() {
+        try { sessionManager?.removeOnActiveSessionsChangedListener(sessionsListener) }
+        catch (_: SecurityException) {}
         activeController?.unregisterCallback(callback)
         activeController = null
+        sessionManager = null
         publish(false, null)
         super.onListenerDisconnected()
     }
 
-    private fun refreshSessions() {
-        val sessions: List<MediaController> = try {
-            val manager = getSystemService(MEDIA_SESSION_SERVICE) as MediaSessionManager
-            manager.getActiveSessions(ComponentName(packageName, javaClass.name))
-        } catch (_: SecurityException) { emptyList() }
+    private fun refreshSessions(provided: List<MediaController>? = null) {
+        val sessions = provided ?: try {
+            (sessionManager ?: (getSystemService(MEDIA_SESSION_SERVICE) as MediaSessionManager))
+                .getActiveSessions(ComponentName(packageName, javaClass.name))
+        } catch (_: SecurityException) {
+            emptyList()
+        }
         val selected = sessions.firstOrNull {
             it.playbackState?.state == PlaybackState.STATE_PLAYING
         } ?: sessions.firstOrNull()
