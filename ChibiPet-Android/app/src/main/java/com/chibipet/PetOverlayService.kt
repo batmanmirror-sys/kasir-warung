@@ -2,6 +2,10 @@ package com.chibipet
 
 import android.animation.ObjectAnimator
 import android.app.Service
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.os.Build
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -50,6 +54,7 @@ class PetOverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        startAsForeground()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(mediaReceiver, IntentFilter(MediaSessionObserverService.ACTION_MEDIA_STATE), RECEIVER_NOT_EXPORTED)
@@ -57,6 +62,27 @@ class PetOverlayService : Service() {
             registerReceiver(mediaReceiver, IntentFilter(MediaSessionObserverService.ACTION_MEDIA_STATE))
         }
         showPet()
+    }
+
+    private fun startAsForeground() {
+        val channelId = "chibi_pet_companion"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                channelId, "Chibi Pet aktif", NotificationManager.IMPORTANCE_LOW
+            ).apply { description = "Menjaga karakter Chibi Pet tetap tampil di layar." }
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+        val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, channelId)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+        }.setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentTitle("Chibi Pet sedang menemanimu")
+            .setContentText("Karakter mengambang aktif. Buka Chibi Pet untuk menghentikannya.")
+            .setOngoing(true)
+            .build()
+        startForeground(1001, notification)
     }
 
     private fun showPet() {
