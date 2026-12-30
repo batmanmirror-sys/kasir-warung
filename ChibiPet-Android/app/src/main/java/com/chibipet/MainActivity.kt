@@ -77,6 +77,13 @@ class MainActivity : Activity() {
         }
         listOf(title, intro, rosterInfo, switchCharacter, newCharacter, breed, jogress, customize, voice, accessibilityPermission, permission, mediaPermission, start, stop, note).forEach(layout::addView)
         ScrollView(this).apply { addView(layout) }.also { setContentView(it) }; refreshCharacterInfo()
+        if (intent.getBooleanExtra(EXTRA_START_VOICE, false)) window.decorView.post { startVoiceInput() }
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent?.getBooleanExtra(EXTRA_START_VOICE, false) == true) window.decorView.post { startVoiceInput() }
     }
 
     override fun onResume() { super.onResume(); if (::characters.isInitialized) refreshCharacterInfo() }
@@ -258,4 +265,6 @@ class MainActivity : Activity() {
     }
 
     private fun startPet() { startService(Intent(this, PetOverlayService::class.java)); moveTaskToBack(true) }
+
+    companion object { const val EXTRA_START_VOICE = "com.chibipet.extra.START_VOICE" }
 }
