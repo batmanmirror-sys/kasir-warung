@@ -31,6 +31,9 @@ class MainActivity : Activity() {
         rosterInfo = TextView(this).apply { textSize = 15f; gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(12)) }
         val switchCharacter = Button(this).apply { text = "Ganti karakter"; setOnClickListener { cycleCharacter() } }
         val newCharacter = Button(this).apply { text = "Tambah karakter"; setOnClickListener { showCreateCharacterDialog() } }
+        val breed = Button(this).apply { text = "Breeding / Buat keturunan"; setOnClickListener { choosePartner(false) } }
+        val jogress = Button(this).apply { text = "Jogress / Gabungkan karakter"; setOnClickListener { choosePartner(true) } }
+        val customize = Button(this).apply { text = "Kostumisasi warna"; setOnClickListener { showCustomization() } }
         val permission = Button(this).apply {
             text = "Aktifkan izin layar mengambang"
             setOnClickListener { if (!Settings.canDrawOverlays(this@MainActivity))
@@ -53,7 +56,7 @@ class MainActivity : Activity() {
             text = "Akses notifikasi diperlukan Android untuk membaca sesi media. Izin sistem ini secara teknis juga memberi akses ke notifikasi, tetapi Chibi Pet tidak membaca atau menyimpan isi notifikasi. Aplikasi hanya mengambil status pemutaran dan judul media; tidak merekam audio. Data karakter saat ini disimpan lokal di perangkat."
             textSize = 13f; gravity = Gravity.CENTER; setPadding(0, dp(18), 0, 0)
         }
-        listOf(title, intro, rosterInfo, switchCharacter, newCharacter, permission, mediaPermission, start, stop, note).forEach(layout::addView)
+        listOf(title, intro, rosterInfo, switchCharacter, newCharacter, breed, jogress, customize, permission, mediaPermission, start, stop, note).forEach(layout::addView)
         setContentView(layout); refreshCharacterInfo()
     }
 
@@ -88,6 +91,63 @@ class MainActivity : Activity() {
                         .setPositiveButton("Mengerti", null).show()
                 }
             }.show()
+    }
+
+
+    private fun choosePartner(isJogress: Boolean) {
+        val active = characters.active()
+        val others = characters.all().filter { it.id != active.id }
+        if (others.isEmpty()) {
+            AlertDialog.Builder(this).setMessage("Tambahkan minimal satu karakter lain terlebih dahulu.")
+                .setPositiveButton("Mengerti", null).show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle(if (isJogress) "Pilih pasangan Jogress" else "Pilih pasangan breeding")
+            .setItems(others.map { "${it.name} • Gen ${it.generation}" }.toTypedArray()) { _, index ->
+                showCreationNameDialog(active, others[index], isJogress)
+            }.setNegativeButton("Batal", null).show()
+    }
+
+    private fun showCreationNameDialog(first: CharacterProfile, second: CharacterProfile, isJogress: Boolean) {
+        val input = EditText(this).apply {
+            hint = if (isJogress) "Nama hasil Jogress" else "Nama keturunan"
+            setText(if (isJogress) "${first.name}-${second.name}" else "Anak ${first.name}")
+        }
+        AlertDialog.Builder(this)
+            .setTitle(if (isJogress) "Beri nama hasil Jogress" else "Beri nama telur")
+            .setMessage(if (isJogress) "Kedua karakter asal tetap tersimpan." else "Kedua induk tetap tersimpan; keturunan memulai tahap telur.")
+            .setView(input).setNegativeButton("Batal", null)
+            .setPositiveButton("Buat") { _, _ ->
+                try {
+                    if (isJogress) characters.jogress(first.id, second.id, input.text.toString())
+                    else characters.breed(first.id, second.id, input.text.toString())
+                    refreshCharacterInfo(); sendCharacterChanged()
+                } catch (error: Exception) {
+                    AlertDialog.Builder(this).setMessage(error.message ?: "Tidak bisa membuat karakter baru.")
+                        .setPositiveButton("Mengerti", null).show()
+                }
+            }.show()
+    }
+
+    private fun showCustomization() {
+        val choices = arrayOf("Warna rambut", "Warna pakaian", "Warna aksen")
+        AlertDialog.Builder(this).setTitle("Kostumisasi karakter aktif")
+            .setItems(choices) { _, slot ->
+                val colors = longArrayOf(0xFF493044, 0xFF5C6BC0, 0xFF00897B, 0xFFEF6C00, 0xFF8E24AA, 0xFF37474F)
+                val labels = arrayOf("Ungu", "Biru", "Hijau", "Oranye", "Violet", "Abu gelap")
+                AlertDialog.Builder(this).setTitle("Pilih warna")
+                    .setItems(labels) { _, colorIndex ->
+                        val current = characters.active()
+                        val updated = when (slot) {
+                            0 -> current.copy(hairColor = colors[colorIndex])
+                            1 -> current.copy(outfitColor = colors[colorIndex], outfitId = "custom-${labels[colorIndex].lowercase()}")
+                            else -> current.copy(accentColor = colors[colorIndex])
+                        }
+                        characters.update(updated)
+                        refreshCharacterInfo(); sendCharacterChanged()
+                    }.setNegativeButton("Batal", null).show()
+            }.setNegativeButton("Batal", null).show()
     }
 
     private fun sendCharacterChanged() {
