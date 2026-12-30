@@ -12,6 +12,7 @@ import android.content.IntentFilter
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.IBinder
+import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -40,17 +41,28 @@ class PetOverlayService : Service() {
                     character?.updateProfile(active)
                     if (!wasPlaying) showBubble("Hai! Aku ${active.name} ♡")
                 }
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> ensurePetVisible()
             }
         }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Ask Android to recreate this user-visible companion service if the process is reclaimed.
+        ensurePetVisible()
+        return START_STICKY
+    }
+
     override fun onCreate() {
         super.onCreate()
         characters = CharacterRepository(this); startAsForeground()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         val filter = IntentFilter().apply {
-            addAction(MediaSessionObserverService.ACTION_MEDIA_STATE); addAction(ACTION_CHARACTER_CHANGED)
+            addAction(MediaSessionObserverService.ACTION_MEDIA_STATE)
+            addAction(ACTION_CHARACTER_CHANGED)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
         }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(eventReceiver, filter, RECEIVER_NOT_EXPORTED)
         else registerReceiver(eventReceiver, filter)
@@ -90,8 +102,25 @@ class PetOverlayService : Service() {
         startForeground(1001,notification)
     }
 
+    private fun ensurePetVisible() {
+        if (!Settings.canDrawOverlays(this)) return
+        val current = petView
+        if (current?.isAttachedToWindow == true) return
+        if (current != null) {
+            try { windowManager.removeView(current) } catch (_: Exception) {}
+            petView = null
+            character = null
+            bubble = null
+        }
+        try { showPet() } catch (_: Exception) {
+            // A transient window/token failure should not crash the foreground service.
+            petView = null
+        }
+    }
+
     private fun showPet() {
-        if (petView != null) return
+        if (petView?.isAttachedToWindow == true) return
+        if (petView != null) petView = null
         val root = FrameLayout(this)
         val pet = ChibiCharacterView(this,characters.active()); character=pet
         val speech = TextView(this).apply {
@@ -138,7 +167,8 @@ class PetOverlayService : Service() {
                 else -> true
             }
         }
-        petView=root; windowManager.addView(root,params)
+        windowManager.addView(root,params)
+        petView = root
     }
 
     private fun dp(value:Int)=(value*resources.displayMetrics.density).toInt()
