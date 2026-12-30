@@ -13,7 +13,6 @@ import android.service.notification.NotificationListenerService
  * explicitly enables Chibi Pet in Notification Access settings.
  */
 class MediaSessionObserverService : NotificationListenerService() {
-    private val controllers = mutableListOf<MediaController>()
     private var activeController: MediaController? = null
 
     private val callback = object : MediaController.Callback() {
@@ -40,8 +39,7 @@ class MediaSessionObserverService : NotificationListenerService() {
     }
 
     override fun onListenerDisconnected() {
-        controllers.forEach { it.unregisterCallback(callback) }
-        controllers.clear()
+        activeController?.unregisterCallback(callback)
         activeController = null
         publish(false, null)
         super.onListenerDisconnected()
@@ -52,14 +50,14 @@ class MediaSessionObserverService : NotificationListenerService() {
             val manager = getSystemService(MEDIA_SESSION_SERVICE) as MediaSessionManager
             manager.getActiveSessions(ComponentName(packageName, javaClass.name))
         } catch (_: SecurityException) { emptyList() }
-        controllers.forEach { it.unregisterCallback(callback) }
-        controllers.clear()
-        controllers.addAll(sessions)
-        controllers.forEach { it.registerCallback(callback) }
-
-        activeController = sessions.firstOrNull {
+        val selected = sessions.firstOrNull {
             it.playbackState?.state == PlaybackState.STATE_PLAYING
         } ?: sessions.firstOrNull()
+        if (selected !== activeController) {
+            activeController?.unregisterCallback(callback)
+            activeController = selected
+            activeController?.registerCallback(callback)
+        }
         publishState(activeController?.playbackState)
     }
 
