@@ -36,9 +36,10 @@ class CharacterRepository(context: Context) {
 
     private fun parseRoster(raw: String): List<CharacterProfile> {
         val array = JSONArray(raw)
-        return (0 until array.length()).mapNotNull { index ->
-            try { CharacterProfile.fromJson(array.getJSONObject(index)) }
-            catch (_: JSONException) { null }
+        // Do not silently discard a damaged entry: doing so could permanently lose a character
+        // the next time the roster is saved. Fail the whole parse so the known-good backup is tried.
+        return (0 until array.length()).map { index ->
+            CharacterProfile.fromJson(array.getJSONObject(index))
         }
     }
 
@@ -96,7 +97,9 @@ class CharacterRepository(context: Context) {
 
     @Synchronized
     fun update(profile: CharacterProfile) {
-        val roster = all().map { if (it.id == profile.id) profile else it }
+        val current = all()
+        check(!storageDamaged) { "Data karakter perlu dipulihkan sebelum bisa diubah." }
+        val roster = current.map { if (it.id == profile.id) profile else it }
         if (roster.any { it.id == profile.id }) save(roster)
     }
 
