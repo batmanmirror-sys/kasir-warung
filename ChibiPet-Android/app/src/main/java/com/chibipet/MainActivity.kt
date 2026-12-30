@@ -319,7 +319,7 @@ class MainActivity : Activity() {
     private fun showOfflineCommandFallback() {
         val input = EditText(this).apply {
             hint = "Contoh: buka YouTube / volume naik / kembali"
-            singleLine = true
+            setSingleLine(true)
         }
         AlertDialog.Builder(this)
             .setTitle("Perintah lokal")
