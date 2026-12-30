@@ -1,35 +1,64 @@
 package com.chibipet
 
+import android.animation.ObjectAnimator
 import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.PixelFormat
 import android.os.IBinder
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.TextView
-import android.widget.Toast
 
 class PetOverlayService : Service() {
     private lateinit var windowManager: WindowManager
     private var petView: View? = null
     private var bubble: TextView? = null
+    private var character: ChibiCharacterView? = null
+    private var danceAnimator: ObjectAnimator? = null
+    private var wasPlaying = false
     private lateinit var params: WindowManager.LayoutParams
+
+    private val mediaReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != MediaSessionObserverService.ACTION_MEDIA_STATE) return
+            val playing = intent.getBooleanExtra(MediaSessionObserverService.EXTRA_PLAYING, false)
+            val title = intent.getStringExtra(MediaSessionObserverService.EXTRA_TITLE)
+            if (playing) {
+                startDance()
+                val message = if (title.isNullOrBlank()) "Asyik, musiknya menyala! ♫"
+                    else "Aku ikut menikmati: $title ♫"
+                if (!wasPlaying || title != lastTitle) showBubble(message)
+            } else {
+                stopDance()
+                if (wasPlaying) showBubble("Musiknya berhenti. Mau putar lagi? ♡")
+            }
+            wasPlaying = playing
+            lastTitle = if (playing) title else null
+        }
+    }
+    private var lastTitle: String? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        registerReceiver(mediaReceiver, IntentFilter(MediaSessionObserverService.ACTION_MEDIA_STATE))
         showPet()
     }
 
     private fun showPet() {
         if (petView != null) return
         val root = FrameLayout(this)
-        val character = ChibiCharacterView(this)
+        val pet = ChibiCharacterView(this)
+        character = pet
         val speech = TextView(this).apply {
             text = "Hai! Aku Chibi Pet ♡"
             textSize = 12f
@@ -39,7 +68,7 @@ class PetOverlayService : Service() {
             visibility = View.GONE
         }
         bubble = speech
-        root.addView(character, FrameLayout.LayoutParams(170, 190, Gravity.CENTER))
+        root.addView(pet, FrameLayout.LayoutParams(170, 190, Gravity.CENTER))
         root.addView(speech, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.WRAP_CONTENT,
             FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -53,7 +82,8 @@ class PetOverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = 24; y = 180
+            x = 24
+            y = 180
         }
         var downX = 0f
         var downY = 0f
@@ -88,16 +118,43 @@ class PetOverlayService : Service() {
         windowManager.addView(root, params)
     }
 
-    private fun react() {
-        val messages = listOf("Hehe, kamu menyentuhku!", "Ada yang bisa kubantu?", "Aku di sini ya ♡", "Semangat hari ini!")
-        bubble?.apply {
-            text = messages.random()
-            visibility = View.VISIBLE
-            postDelayed({ visibility = View.GONE }, 2600)
+    private fun startDance() {
+        val pet = character ?: return
+        if (danceAnimator?.isRunning == true) return
+        danceAnimator = ObjectAnimator.ofFloat(pet, View.ROTATION, -7f, 7f).apply {
+            duration = 360
+            repeatCount = ObjectAnimator.INFINITE
+            repeatMode = ObjectAnimator.REVERSE
+            interpolator = AccelerateDecelerateInterpolator()
+            start()
         }
     }
 
+    private fun stopDance() {
+        danceAnimator?.cancel()
+        danceAnimator = null
+        character?.rotation = 0f
+    }
+
+    private fun showBubble(message: String) {
+        bubble?.apply {
+            text = message
+            visibility = View.VISIBLE
+            removeCallbacks(hideBubble)
+            postDelayed(hideBubble, 3200)
+        }
+    }
+
+    private val hideBubble = Runnable { bubble?.visibility = View.GONE }
+
+    private fun react() {
+        val messages = listOf("Hehe, kamu menyentuhku!", "Ada yang bisa kubantu?", "Aku di sini ya ♡", "Semangat hari ini!")
+        showBubble(messages.random())
+    }
+
     override fun onDestroy() {
+        stopDance()
+        try { unregisterReceiver(mediaReceiver) } catch (_: Exception) {}
         petView?.let { try { windowManager.removeView(it) } catch (_: Exception) {} }
         petView = null
         super.onDestroy()
