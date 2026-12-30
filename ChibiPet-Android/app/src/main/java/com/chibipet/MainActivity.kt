@@ -11,6 +11,7 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
 import android.provider.Settings
 import android.view.Gravity
 import android.widget.Button
@@ -200,12 +201,15 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), VOICE_PERMISSION_REQUEST)
             return
         }
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            speak("Fitur pengenalan suara belum tersedia di perangkat ini.")
+        // Use Android's on-device recognizer only; never fall back to Google's
+        // network recognizer, which can show a separate Google voice interface.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+            speak("Pengenalan suara langsung di perangkat belum tersedia. Aktifkan paket bahasa Indonesia offline.")
             return
         }
         showVoiceListeningUi()
-        val recognizer = SpeechRecognizer.createSpeechRecognizer(this)
+        val recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
         speechRecognizer = recognizer
         recognizer.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) { voiceStatus?.text = "Aku mendengarkan…" }
