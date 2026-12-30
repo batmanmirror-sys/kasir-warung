@@ -12,12 +12,31 @@ class CharacterRepository(context: Context) {
     fun all(): List<CharacterProfile> {
         val raw = prefs.getString(KEY_ROSTER, null) ?: return seed()
         return try {
-            val array = JSONArray(raw)
-            (0 until array.length()).mapNotNull { index ->
-                try { CharacterProfile.fromJson(array.getJSONObject(index)) }
-                catch (_: JSONException) { null }
-            }.ifEmpty { seed() }
-        } catch (_: JSONException) { seed() }
+            parseRoster(raw).ifEmpty { seed() }
+        } catch (_: JSONException) {
+            val backup = prefs.getString(KEY_ROSTER_BACKUP, null)
+            if (backup != null) {
+                try {
+                    val recovered = parseRoster(backup)
+                    if (recovered.isNotEmpty()) {
+                        prefs.edit().putString(KEY_ROSTER, backup).apply()
+                        return recovered
+                    }
+                } catch (_: JSONException) {
+                    // Keep both invalid payloads untouched for manual recovery.
+                }
+            }
+            // Preserve the damaged payload rather than silently replacing it.
+            listOf(CharacterProfile.starter("Pemulihan"))
+        }
+    }
+
+    private fun parseRoster(raw: String): List<CharacterProfile> {
+        val array = JSONArray(raw)
+        return (0 until array.length()).mapNotNull { index ->
+            try { CharacterProfile.fromJson(array.getJSONObject(index)) }
+            catch (_: JSONException) { null }
+        }
     }
 
     @Synchronized
@@ -37,6 +56,9 @@ class CharacterRepository(context: Context) {
     @Synchronized
     fun create(name: String): CharacterProfile {
         val roster = all().toMutableList()
+        if (roster.any { it.name == "Pemulihan" } && prefs.contains(KEY_ROSTER)) {
+            throw IllegalStateException("Data karakter perlu dipulihkan sebelum bisa diubah.")
+        }
         val safeName = name.trim().take(24).ifBlank { "Chibi ${roster.size + 1}" }
         val profile = CharacterProfile.starter(safeName)
         roster.add(profile)
@@ -61,11 +83,21 @@ class CharacterRepository(context: Context) {
     private fun save(roster: List<CharacterProfile>) {
         val array = JSONArray()
         roster.forEach { array.put(it.toJson()) }
+        val previous = prefs.getString(KEY_ROSTER, null)
+        if (previous != null) {
+            try {
+                parseRoster(previous)
+                prefs.edit().putString(KEY_ROSTER_BACKUP, previous).apply()
+            } catch (_: JSONException) {
+                // Never replace the last known-good backup with malformed data.
+            }
+        }
         prefs.edit().putString(KEY_ROSTER, array.toString()).apply()
     }
 
     companion object {
         private const val KEY_ROSTER = "roster_json"
+        private const val KEY_ROSTER_BACKUP = "roster_backup_json"
         private const val KEY_ACTIVE = "active_character_id"
     }
 }
