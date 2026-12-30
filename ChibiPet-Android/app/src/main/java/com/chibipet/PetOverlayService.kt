@@ -185,6 +185,7 @@ class PetOverlayService : Service() {
         }
         windowManager.addView(root,params)
         petView = root
+        pet.startIdleAnimation()
     }
 
     private fun dp(value:Int)=(value*resources.displayMetrics.density).toInt()
