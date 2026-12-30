@@ -26,7 +26,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
         val intro = TextView(this).apply {
-            text = "Teman kecilmu sedang disiapkan. Aktifkan izin tampil di atas aplikasi lain, lalu munculkan Chibi Pet."
+            text = "Teman kecilmu sedang disiapkan. Aktifkan izin yang diperlukan untuk menampilkan karakter dan merespons musik."
             textSize = 16f
             gravity = Gravity.CENTER
             setPadding(0, dp(16), 0, dp(24))
@@ -35,25 +35,27 @@ class MainActivity : Activity() {
             text = "Aktifkan izin layar mengambang"
             setOnClickListener {
                 if (!Settings.canDrawOverlays(this@MainActivity)) {
-                    val i = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:$packageName"))
-                    startActivity(i)
-                } else startPet()
+                    startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")))
+                }
+            }
+        }
+        val mediaPermission = Button(this).apply {
+            text = "Aktifkan akses status musik"
+            setOnClickListener {
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             }
         }
         val start = Button(this).apply {
             text = "Tampilkan Chibi Pet"
             setOnClickListener {
                 if (Settings.canDrawOverlays(this@MainActivity)) startPet()
-                else {
-                    val i = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:$packageName"))
-                    startActivity(i)
-                }
+                else startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")))
             }
         }
         val note = TextView(this).apply {
-            text = "Versi 0.1 • Karakter mengambang dan interaksi sentuhan. Fitur AI dan kendali aplikasi akan ditambahkan bertahap."
+            text = "Respons musik membutuhkan izin Akses notifikasi. Chibi Pet hanya membaca status pemutaran dan judul media yang disediakan Android; tidak merekam audio."
             textSize = 13f
             gravity = Gravity.CENTER
             setPadding(0, dp(24), 0, 0)
@@ -61,16 +63,10 @@ class MainActivity : Activity() {
         layout.addView(title)
         layout.addView(intro)
         layout.addView(permission)
+        layout.addView(mediaPermission)
         layout.addView(start)
         layout.addView(note)
         setContentView(layout)
-    }
-
-    override fun onResume() {
-        super.onResume()
-        if (Settings.canDrawOverlays(this)) {
-            // Permission is ready; user can tap the show button.
-        }
     }
 
     private fun startPet() {
