@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.PixelFormat
 import android.os.IBinder
+import android.os.Build
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -50,7 +51,11 @@ class PetOverlayService : Service() {
     override fun onCreate() {
         super.onCreate()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
-        registerReceiver(mediaReceiver, IntentFilter(MediaSessionObserverService.ACTION_MEDIA_STATE))
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(mediaReceiver, IntentFilter(MediaSessionObserverService.ACTION_MEDIA_STATE), RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(mediaReceiver, IntentFilter(MediaSessionObserverService.ACTION_MEDIA_STATE))
+        }
         showPet()
     }
 
