@@ -55,9 +55,9 @@ class ChibiAccessibilityService : AccessibilityService() {
         val blockedFragments = listOf(
             "bank", "bca", "bni", "bri", "mandiri", "btn", "bsi", "cimb",
             "danamon", "permata", "jago", "blu", "seabank", "neo",
-            "gopay", "dana", "ovo", "shopeepay", "linkaja", "paylater",
+            "gopay", "gojek", "dana", "ovo", "shopee", "linkaja", "grab", "tokopedia", "paylater",
             "wallet", "payment", "finance", "fintech", "investment",
-            "bibit", "bareksa", "ajaib", "stockbit", "kredivo", "akulaku"
+            "bibit", "bareksa", "ajaib", "stockbit", "kredivo", "akulaku", "modalku", "indodax", "pintu", "pluang"
         )
         return blockedFragments.any { p.contains(it) }
     }
