@@ -102,6 +102,22 @@ class PetOverlayService : Service() {
         bubble=speech
         root.addView(pet,FrameLayout.LayoutParams(170,190,Gravity.CENTER))
         root.addView(speech,FrameLayout.LayoutParams(-2,-2,Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+        val voiceButton = TextView(this).apply {
+            text = "🎙"
+            textSize = 20f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF30243A.toInt())
+            setBackgroundColor(0xFFFCE7F3.toInt())
+            setPadding(dp(9), dp(5), dp(9), dp(5))
+            contentDescription = "Berikan perintah suara kepada Chibi Pet"
+            setOnClickListener {
+                val launch = Intent(this@PetOverlayService, MainActivity::class.java)
+                    .putExtra(MainActivity.EXTRA_START_VOICE, true)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                startActivity(launch)
+            }
+        }
+        root.addView(voiceButton, FrameLayout.LayoutParams(dp(48), dp(44), Gravity.BOTTOM or Gravity.END))
         params=WindowManager.LayoutParams(190,210,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT).apply { gravity=Gravity.TOP or Gravity.START; x=dp(12); y=dp(110) }
