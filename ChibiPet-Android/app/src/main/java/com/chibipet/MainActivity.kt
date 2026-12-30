@@ -1,5 +1,9 @@
 package com.chibipet
 import android.app.Activity
+import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.speech.RecognizerIntent
+import android.speech.tts.TextToSpeech
 import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
@@ -11,15 +15,21 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import java.util.Locale
 
 class MainActivity : Activity() {
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private lateinit var characters: CharacterRepository
     private lateinit var rosterInfo: TextView
+    private var speechOutput: TextToSpeech? = null
+    private val voiceRequestCode = 4102
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         characters = CharacterRepository(this)
+        speechOutput = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) speechOutput?.language = Locale("id", "ID")
+        }
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             setPadding(dp(24), dp(28), dp(24), dp(28))
@@ -35,6 +45,14 @@ class MainActivity : Activity() {
         val breed = Button(this).apply { text = "Breeding / Buat keturunan"; setOnClickListener { choosePartner(false) } }
         val jogress = Button(this).apply { text = "Jogress / Gabungkan karakter"; setOnClickListener { choosePartner(true) } }
         val customize = Button(this).apply { text = "Kostumisasi warna"; setOnClickListener { showCustomization() } }
+        val voice = Button(this).apply {
+            text = "🎙 Perintah suara"
+            setOnClickListener { startVoiceInput() }
+        }
+        val accessibilityPermission = Button(this).apply {
+            text = "Aktifkan kendali navigasi HP"
+            setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        }
         val permission = Button(this).apply {
             text = "Aktifkan izin layar mengambang"
             setOnClickListener { if (!Settings.canDrawOverlays(this@MainActivity))
@@ -57,7 +75,7 @@ class MainActivity : Activity() {
             text = "Akses notifikasi diperlukan Android untuk membaca sesi media. Izin sistem ini secara teknis juga memberi akses ke notifikasi, tetapi Chibi Pet tidak membaca atau menyimpan isi notifikasi. Aplikasi hanya mengambil status pemutaran dan judul media; tidak merekam audio. Data karakter saat ini disimpan lokal di perangkat."
             textSize = 13f; gravity = Gravity.CENTER; setPadding(0, dp(18), 0, 0)
         }
-        listOf(title, intro, rosterInfo, switchCharacter, newCharacter, breed, jogress, customize, permission, mediaPermission, start, stop, note).forEach(layout::addView)
+        listOf(title, intro, rosterInfo, switchCharacter, newCharacter, breed, jogress, customize, voice, accessibilityPermission, permission, mediaPermission, start, stop, note).forEach(layout::addView)
         ScrollView(this).apply { addView(layout) }.also { setContentView(it) }; refreshCharacterInfo()
     }
 
@@ -156,6 +174,80 @@ class MainActivity : Activity() {
 
     private fun sendCharacterChanged() {
         sendBroadcast(Intent(PetOverlayService.ACTION_CHARACTER_CHANGED).setPackage(packageName))
+    }
+
+
+    private fun startVoiceInput() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Ucapkan perintah untuk Chibi Pet")
+        }
+        try { startActivityForResult(intent, voiceRequestCode) }
+        catch (_: Exception) { speak("Fitur pengenalan suara belum tersedia di perangkat ini.") }
+    }
+
+    @Deprecated("Uses the system speech recognition activity for broad Android compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != voiceRequestCode || resultCode != RESULT_OK) return
+        val phrase = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!phrase.isNullOrBlank()) executeVoiceCommand(phrase.lowercase(Locale("id", "ID")))
+    }
+
+    private fun executeVoiceCommand(command: String) {
+        when {
+            command.contains("volume") && (command.contains("naik") || command.contains("besar")) -> {
+                (getSystemService(AUDIO_SERVICE) as AudioManager).adjustVolume(AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
+                speak("Volume saya naikkan.")
+            }
+            command.contains("volume") && (command.contains("turun") || command.contains("kecil")) -> {
+                (getSystemService(AUDIO_SERVICE) as AudioManager).adjustVolume(AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
+                speak("Volume saya kecilkan.")
+            }
+            command.contains("beranda") || command == "home" || command.contains("layar utama") ->
+                sendAccessibilityCommand(ChibiAccessibilityService.ACTION_GO_HOME, "Membuka layar utama.")
+            command.contains("kembali") || command == "back" ->
+                sendAccessibilityCommand(ChibiAccessibilityService.ACTION_GO_BACK, "Kembali.")
+            command.contains("recent") || command.contains("aplikasi terakhir") ->
+                sendAccessibilityCommand(ChibiAccessibilityService.ACTION_OPEN_RECENTS, "Membuka aplikasi terbaru.")
+            command.startsWith("buka ") || command.startsWith("jalankan ") ->
+                openInstalledApp(command.removePrefix("buka ").removePrefix("jalankan ").trim())
+            else -> speak("Maaf, perintah itu belum saya kenali. Coba katakan buka aplikasi, volume naik, kembali, atau beranda.")
+        }
+    }
+
+    private fun sendAccessibilityCommand(action: String, response: String) {
+        sendBroadcast(Intent(action).setPackage(packageName))
+        speak(response)
+    }
+
+    private fun openInstalledApp(requestedName: String) {
+        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val matches = packageManager.queryIntentActivities(launcher, PackageManager.MATCH_ALL)
+        val target = matches.firstOrNull {
+            it.loadLabel(packageManager).toString().lowercase(Locale("id", "ID")).contains(requestedName)
+        }
+        if (target == null) {
+            speak("Saya belum menemukan aplikasi bernama $requestedName.")
+            return
+        }
+        val launch = packageManager.getLaunchIntentForPackage(target.activityInfo.packageName)
+        if (launch != null) {
+            speak("Baik, saya buka ${target.loadLabel(packageManager)}.")
+            startActivity(launch)
+        } else speak("Aplikasi itu tidak bisa dibuka melalui perintah ini.")
+    }
+
+    private fun speak(message: String) {
+        speechOutput?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "chibi_voice_reply")
+    }
+
+    override fun onDestroy() {
+        speechOutput?.stop()
+        speechOutput?.shutdown()
+        speechOutput = null
+        super.onDestroy()
     }
 
     private fun startPet() { startService(Intent(this, PetOverlayService::class.java)); moveTaskToBack(true) }
