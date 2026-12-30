@@ -107,6 +107,27 @@ class ChibiCharacterView(context: Context, private var profile: CharacterProfile
         canvas.drawCircle(43f,139f,10f,p)
         canvas.drawCircle(127f,139f,10f,p)
 
+        // Microphone is drawn into the character itself to avoid a detached overlay.
+        p.style = Paint.Style.FILL
+        p.color = 0xDDFCEAF2.toInt()
+        canvas.drawCircle(147f, 165f, 18f, p)
+        p.color = 0x668F526F.toInt()
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 1.2f
+        canvas.drawCircle(147f, 165f, 17.4f, p)
+        p.style = Paint.Style.FILL
+        p.color = 0xFF80506A.toInt()
+        canvas.drawRoundRect(RectF(143.5f, 155.5f, 150.5f, 168f), 3.5f, 3.5f, p)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 2f
+        canvas.drawArc(RectF(139f, 160f, 155f, 174f), 0f, 180f, false, p)
+        canvas.drawLine(147f, 173.5f, 147f, 177f, p)
+        canvas.drawLine(142.5f, 177f, 151.5f, 177f, p)
+        p.style = Paint.Style.FILL
+
         canvas.restore()
     }
+
+    fun isVoiceButtonHit(x: Float, y: Float): Boolean =
+        x >= 127f && x <= 167f && y >= 145f && y <= 185f
 }
