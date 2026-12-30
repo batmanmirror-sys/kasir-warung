@@ -147,9 +147,15 @@ class PetOverlayService : Service() {
             }
         }
         root.addView(voiceButton, FrameLayout.LayoutParams(dp(48), dp(44), Gravity.BOTTOM or Gravity.END))
+        val savedPosition = getSharedPreferences(POSITION_PREFS, Context.MODE_PRIVATE)
+        val metrics = resources.displayMetrics
         params=WindowManager.LayoutParams(190,210,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT).apply { gravity=Gravity.TOP or Gravity.START; x=dp(12); y=dp(110) }
+            PixelFormat.TRANSLUCENT).apply {
+            gravity=Gravity.TOP or Gravity.START
+            x=savedPosition.getInt(KEY_POSITION_X,dp(12)).coerceIn(0,(metrics.widthPixels-width).coerceAtLeast(0))
+            y=savedPosition.getInt(KEY_POSITION_Y,dp(110)).coerceIn(0,(metrics.heightPixels-height).coerceAtLeast(0))
+        }
         var downX=0f; var downY=0f; var startX=0; var startY=0; var moved=false
         root.setOnTouchListener { _,event ->
             when(event.action) {
@@ -163,7 +169,15 @@ class PetOverlayService : Service() {
                     try { windowManager.updateViewLayout(root,params) } catch (_:IllegalArgumentException) {}
                     true
                 }
-                MotionEvent.ACTION_UP -> { if(!moved) react(); true }
+                MotionEvent.ACTION_UP -> {
+                    if (moved) {
+                        getSharedPreferences(POSITION_PREFS, Context.MODE_PRIVATE).edit()
+                            .putInt(KEY_POSITION_X, params.x)
+                            .putInt(KEY_POSITION_Y, params.y)
+                            .apply()
+                    } else react()
+                    true
+                }
                 else -> true
             }
         }
@@ -203,5 +217,10 @@ class PetOverlayService : Service() {
         petView?.let { try { windowManager.removeView(it) } catch (_:Exception) {} }
         petView=null; super.onDestroy()
     }
-    companion object { const val ACTION_CHARACTER_CHANGED="com.chibipet.CHARACTER_CHANGED" }
+    companion object {
+        const val ACTION_CHARACTER_CHANGED="com.chibipet.CHARACTER_CHANGED"
+        private const val POSITION_PREFS = "chibi_pet_overlay_position_v1"
+        private const val KEY_POSITION_X = "x"
+        private const val KEY_POSITION_Y = "y"
+    }
 }
