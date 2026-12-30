@@ -1,6 +1,7 @@
 package com.chibipet
 
 import android.animation.ObjectAnimator
+import android.animation.AnimatorSet
 import android.app.Service
 import android.app.Notification
 import android.app.NotificationChannel
@@ -25,7 +26,7 @@ class PetOverlayService : Service() {
     private var petView: View? = null
     private var bubble: TextView? = null
     private var character: ChibiCharacterView? = null
-    private var danceAnimator: ObjectAnimator? = null
+    private var danceAnimator: AnimatorSet? = null
     private var wasPlaying = false
     private lateinit var params: WindowManager.LayoutParams
 
@@ -151,11 +152,22 @@ class PetOverlayService : Service() {
     private fun startDance() {
         val pet = character ?: return
         if (danceAnimator?.isRunning == true) return
-        danceAnimator = ObjectAnimator.ofFloat(pet, View.ROTATION, -7f, 7f).apply {
+        val sway = ObjectAnimator.ofFloat(pet, View.ROTATION, -7f, 7f).apply {
             duration = 360
             repeatCount = ObjectAnimator.INFINITE
             repeatMode = ObjectAnimator.REVERSE
             interpolator = AccelerateDecelerateInterpolator()
+        }
+        val bounce = ObjectAnimator.ofFloat(
+            pet, View.TRANSLATION_Y, 0f, -resources.displayMetrics.density * 7f
+        ).apply {
+            duration = 280
+            repeatCount = ObjectAnimator.INFINITE
+            repeatMode = ObjectAnimator.REVERSE
+            interpolator = AccelerateDecelerateInterpolator()
+        }
+        danceAnimator = AnimatorSet().apply {
+            playTogether(sway, bounce)
             start()
         }
     }
@@ -164,6 +176,7 @@ class PetOverlayService : Service() {
         danceAnimator?.cancel()
         danceAnimator = null
         character?.rotation = 0f
+        character?.translationY = 0f
     }
 
     private fun showBubble(message: String) {
