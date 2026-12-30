@@ -9,6 +9,7 @@ import android.view.Gravity
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 
 class MainActivity : Activity() {
@@ -57,7 +58,7 @@ class MainActivity : Activity() {
             textSize = 13f; gravity = Gravity.CENTER; setPadding(0, dp(18), 0, 0)
         }
         listOf(title, intro, rosterInfo, switchCharacter, newCharacter, breed, jogress, customize, permission, mediaPermission, start, stop, note).forEach(layout::addView)
-        setContentView(layout); refreshCharacterInfo()
+        ScrollView(this).apply { addView(layout) }.also { setContentView(it) }; refreshCharacterInfo()
     }
 
     override fun onResume() { super.onResume(); if (::characters.isInitialized) refreshCharacterInfo() }
@@ -131,17 +132,20 @@ class MainActivity : Activity() {
     }
 
     private fun showCustomization() {
-        val choices = arrayOf("Warna rambut", "Warna pakaian", "Warna aksen")
+        val choices = arrayOf("Warna rambut", "Warna kulit", "Warna pakaian", "Warna aksen")
         AlertDialog.Builder(this).setTitle("Kostumisasi karakter aktif")
             .setItems(choices) { _, slot ->
-                val colors = longArrayOf(0xFF493044, 0xFF5C6BC0, 0xFF00897B, 0xFFEF6C00, 0xFF8E24AA, 0xFF37474F)
-                val labels = arrayOf("Ungu", "Biru", "Hijau", "Oranye", "Violet", "Abu gelap")
+                val colors = if (slot == 1) longArrayOf(0xFFFFE0CB, 0xFFF1C7A5, 0xFFD9A078, 0xFFB87956, 0xFF8D5B43)
+                    else longArrayOf(0xFF493044, 0xFF5C6BC0, 0xFF00897B, 0xFFEF6C00, 0xFF8E24AA, 0xFF37474F)
+                val labels = if (slot == 1) arrayOf("Porcelain", "Peach", "Warm tan", "Caramel", "Deep brown")
+                    else arrayOf("Ungu", "Biru", "Hijau", "Oranye", "Violet", "Abu gelap")
                 AlertDialog.Builder(this).setTitle("Pilih warna")
                     .setItems(labels) { _, colorIndex ->
                         val current = characters.active()
                         val updated = when (slot) {
                             0 -> current.copy(hairColor = colors[colorIndex])
-                            1 -> current.copy(outfitColor = colors[colorIndex], outfitId = "custom-${labels[colorIndex].lowercase()}")
+                            1 -> current.copy(skinColor = colors[colorIndex])
+                            2 -> current.copy(outfitColor = colors[colorIndex], outfitId = "custom-${labels[colorIndex].lowercase()}")
                             else -> current.copy(accentColor = colors[colorIndex])
                         }
                         characters.update(updated)
