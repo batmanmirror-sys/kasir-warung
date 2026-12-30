@@ -20,6 +20,9 @@ import android.view.WindowManager
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.TextView
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import java.util.Locale
 
 class PetOverlayService : Service() {
     private lateinit var windowManager: WindowManager
@@ -30,6 +33,8 @@ class PetOverlayService : Service() {
     private var danceAnimator: AnimatorSet? = null
     private var wasPlaying = false
     private var lastTitle: String? = null
+    private var speechOutput: TextToSpeech? = null
+    private var speechReady = false
     private lateinit var params: WindowManager.LayoutParams
 
     private val eventReceiver = object : BroadcastReceiver() {
@@ -57,6 +62,14 @@ class PetOverlayService : Service() {
     override fun onCreate() {
         super.onCreate()
         characters = CharacterRepository(this); startAsForeground()
+        speechOutput = TextToSpeech(this) { status ->
+            speechReady = status == TextToSpeech.SUCCESS
+            if (speechReady) {
+                val languageStatus = speechOutput?.setLanguage(Locale("id", "ID"))
+                if (languageStatus == TextToSpeech.LANG_MISSING_DATA ||
+                    languageStatus == TextToSpeech.LANG_NOT_SUPPORTED) speechReady = false
+            }
+        }
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         val filter = IntentFilter().apply {
             addAction(MediaSessionObserverService.ACTION_MEDIA_STATE)
@@ -161,11 +174,6 @@ class PetOverlayService : Service() {
                             .putInt(KEY_POSITION_X, params.x)
                             .putInt(KEY_POSITION_Y, params.y)
                             .apply()
-                    } else if (character?.isVoiceButtonHit(event.x - 10f, event.y - 10f) == true) {
-                        val launch = Intent(this@PetOverlayService, MainActivity::class.java)
-                            .putExtra(MainActivity.EXTRA_START_VOICE, true)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                        startActivity(launch)
                     } else react()
                     true
                 }
@@ -199,12 +207,40 @@ class PetOverlayService : Service() {
     }
     private val hideBubble=Runnable { bubble?.visibility=View.GONE }
     private fun react() {
-        val name=characters.active().name
-        val messages=listOf("Hehe, kamu menyentuhku!","Ada yang bisa kubantu?","Aku di sini ya, $name ♡","Semangat hari ini!")
-        showBubble(messages.random())
+        val messages = listOf(
+            "Hehe, kamu menyentuhku!",
+            "Ada yang bisa kubantu, Kak?",
+            "Aku di sini menemanimu, Kak! ♡",
+            "Yeay, kamu datang lagi!"
+        )
+        val message = messages.random()
+        character?.playReaction(ChibiCharacterView.Expression.HAPPY)
+        showBubble(message)
+        speakReaction(message)
+    }
+
+    private fun speakReaction(message: String) {
+        if (!speechReady) return
+        character?.setExpression(ChibiCharacterView.Expression.TALKING)
+        speechOutput?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "chibi_overlay_reaction")
+        speechOutput?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {
+                character?.post { character?.setExpression(ChibiCharacterView.Expression.TALKING) }
+            }
+            override fun onDone(utteranceId: String?) {
+                character?.post { character?.setExpression(ChibiCharacterView.Expression.HAPPY) }
+            }
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) {
+                character?.post { character?.setExpression(ChibiCharacterView.Expression.IDLE) }
+            }
+        })
     }
     override fun onDestroy() {
         stopDance(); bubble?.removeCallbacks(hideBubble)
+        speechOutput?.stop()
+        speechOutput?.shutdown()
+        speechOutput = null
         try { unregisterReceiver(eventReceiver) } catch (_:Exception) {}
         petView?.let { try { windowManager.removeView(it) } catch (_:Exception) {} }
         petView=null; super.onDestroy()
