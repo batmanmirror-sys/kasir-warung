@@ -193,7 +193,7 @@ class PetOverlayService : Service() {
                             .putInt(KEY_POSITION_X, params.x)
                             .putInt(KEY_POSITION_Y, params.y)
                             .apply()
-                    } else react()
+                    } else handlePetTap()
                     true
                 }
                 else -> true
@@ -225,6 +225,38 @@ class PetOverlayService : Service() {
         bubble?.apply { text=message; visibility=View.VISIBLE; removeCallbacks(hideBubble); postDelayed(hideBubble,3200) }
     }
     private val hideBubble=Runnable { bubble?.visibility=View.GONE }
+    private var lastTapAt = 0L
+
+    private fun handlePetTap() {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastTapAt <= DOUBLE_TAP_WINDOW_MS) {
+            lastTapAt = 0L
+            openVoiceAssistant()
+        } else {
+            lastTapAt = now
+            character?.playReaction(ChibiCharacterView.Expression.HAPPY)
+            showBubble("Ketuk dua kali kalau mau bicara denganku ♡")
+            character?.postDelayed({
+                if (lastTapAt == now) {
+                    lastTapAt = 0L
+                    react()
+                }
+            }, DOUBLE_TAP_WINDOW_MS)
+        }
+    }
+
+    private fun openVoiceAssistant() {
+        val launch = Intent(this, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            putExtra(MainActivity.EXTRA_START_VOICE, true)
+        }
+        try {
+            startActivity(launch)
+        } catch (_: Exception) {
+            showBubble("Buka Chibi Pet untuk mulai bicara denganku ya.")
+        }
+    }
+
     private fun react() {
         val messages = listOf(
             "Hehe, kamu menyentuhku!",
@@ -269,5 +301,6 @@ class PetOverlayService : Service() {
         private const val POSITION_PREFS = "chibi_pet_overlay_position_v1"
         private const val KEY_POSITION_X = "x"
         private const val KEY_POSITION_Y = "y"
+        private const val DOUBLE_TAP_WINDOW_MS = 320L
     }
 }
