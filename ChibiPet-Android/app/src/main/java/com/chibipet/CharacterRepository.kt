@@ -71,6 +71,30 @@ class CharacterRepository(context: Context) {
     }
 
     @Synchronized
+    fun breed(firstId: String, secondId: String, name: String): CharacterProfile {
+        val roster = all()
+        check(!storageDamaged) { "Data karakter perlu dipulihkan sebelum bisa diubah." }
+        val first = roster.firstOrNull { it.id == firstId } ?: error("Karakter pertama tidak ditemukan.")
+        val second = roster.firstOrNull { it.id == secondId } ?: error("Karakter kedua tidak ditemukan.")
+        val child = CharacterCreationEngine.breed(first, second, name, System.nanoTime().toInt())
+        save(roster + child)
+        prefs.edit().putString(KEY_ACTIVE, child.id).apply()
+        return child
+    }
+
+    @Synchronized
+    fun jogress(firstId: String, secondId: String, name: String): CharacterProfile {
+        val roster = all()
+        check(!storageDamaged) { "Data karakter perlu dipulihkan sebelum bisa diubah." }
+        val first = roster.firstOrNull { it.id == firstId } ?: error("Karakter pertama tidak ditemukan.")
+        val second = roster.firstOrNull { it.id == secondId } ?: error("Karakter kedua tidak ditemukan.")
+        val result = CharacterCreationEngine.jogress(first, second, name, System.nanoTime().toInt())
+        save(roster + result)
+        prefs.edit().putString(KEY_ACTIVE, result.id).apply()
+        return result
+    }
+
+    @Synchronized
     fun update(profile: CharacterProfile) {
         val roster = all().map { if (it.id == profile.id) profile else it }
         if (roster.any { it.id == profile.id }) save(roster)
