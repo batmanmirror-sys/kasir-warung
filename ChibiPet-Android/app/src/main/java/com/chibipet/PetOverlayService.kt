@@ -66,7 +66,9 @@ class PetOverlayService : Service() {
         }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(eventReceiver, filter, RECEIVER_NOT_EXPORTED)
         else registerReceiver(eventReceiver, filter)
-        showPet()
+        // Permission may have been revoked before Android recreates a sticky service.
+        // Route initial startup through the same guarded path used after screen wake.
+        ensurePetVisible()
     }
 
     private fun handleMediaState(intent: Intent) {
