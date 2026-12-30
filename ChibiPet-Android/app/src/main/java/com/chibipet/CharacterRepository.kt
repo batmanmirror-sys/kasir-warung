@@ -13,7 +13,15 @@ class CharacterRepository(context: Context) {
     fun all(): List<CharacterProfile> {
         val raw = prefs.getString(KEY_ROSTER, null) ?: return seed()
         return try {
-            parseRoster(raw).ifEmpty { seed() }.also { storageDamaged = false }
+            val parsed = parseRoster(raw).ifEmpty { seed() }
+            val migrated = if (parsed.size == 1 && parsed.first().name == "Mimi" &&
+                parsed.first().originType == "starter" && parsed.first().generation == 0) {
+                listOf(CharacterProfile.shiranui()).also { replacement ->
+                    save(replacement)
+                    prefs.edit().putString(KEY_ACTIVE, replacement.first().id).apply()
+                }
+            } else parsed
+            migrated.also { storageDamaged = false }
         } catch (_: JSONException) {
             val backup = prefs.getString(KEY_ROSTER_BACKUP, null)
             if (backup != null) {
@@ -104,7 +112,7 @@ class CharacterRepository(context: Context) {
     }
 
     private fun seed(): List<CharacterProfile> {
-        val initial = listOf(CharacterProfile.starter())
+        val initial = listOf(CharacterProfile.shiranui())
         save(initial)
         prefs.edit().putString(KEY_ACTIVE, initial.first().id).apply()
         return initial
