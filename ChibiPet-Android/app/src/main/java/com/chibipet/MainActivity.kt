@@ -218,6 +218,13 @@ class MainActivity : Activity() {
     }
 
     private fun sendAccessibilityCommand(action: String, response: String) {
+        val enabled = Settings.Secure.getInt(contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 1
+        val services = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+        val ownServiceEnabled = enabled && services.contains("$packageName/.ChibiAccessibilityService", ignoreCase = true)
+        if (!ownServiceEnabled) {
+            speak("Aktifkan kendali navigasi Chibi Pet di pengaturan Aksesibilitas terlebih dahulu.")
+            return
+        }
         sendBroadcast(Intent(action).setPackage(packageName))
         speak(response)
     }
