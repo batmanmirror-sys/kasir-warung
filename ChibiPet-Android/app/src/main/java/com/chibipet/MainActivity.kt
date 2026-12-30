@@ -42,7 +42,17 @@ class MainActivity : Activity() {
             if (speechReady) {
                 val languageStatus = speechOutput?.setLanguage(Locale("id", "ID"))
                 if (languageStatus == TextToSpeech.LANG_MISSING_DATA ||
-                    languageStatus == TextToSpeech.LANG_NOT_SUPPORTED) speechReady = false
+                    languageStatus == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    speechReady = false
+                } else {
+                    // Prefer an installed Indonesian voice that does not require a network.
+                    val offlineVoice = speechOutput?.voices
+                        ?.filter { it.locale.language == "id" && !it.isNetworkConnectionRequired }
+                        ?.firstOrNull()
+                    if (offlineVoice != null) speechOutput?.voice = offlineVoice
+                    speechOutput?.setPitch(1.18f)
+                    speechOutput?.setSpeechRate(0.94f)
+                }
             }
         }
         val layout = LinearLayout(this).apply {
@@ -51,7 +61,7 @@ class MainActivity : Activity() {
         }
         val title = TextView(this).apply { text = "Chibi Pet"; textSize = 30f; gravity = Gravity.CENTER }
         val intro = TextView(this).apply {
-            text = "Teman kecilmu sedang disiapkan. Karakter dan datanya disimpan terpisah di perangkat ini."
+            text = "Teman kecilmu sedang disiapkan. Karakter, memori, suara, dan perintah dasar berjalan secara lokal tanpa internet. Pencarian YouTube tetap membutuhkan internet."
             textSize = 16f; gravity = Gravity.CENTER; setPadding(0, dp(16), 0, dp(16))
         }
         val galleryTitle = TextView(this).apply {
@@ -259,7 +269,8 @@ class MainActivity : Activity() {
         // network recognizer, which can show a separate Google voice interface.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
             !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
-            speak("Pengenalan suara langsung di perangkat belum tersedia. Aktifkan paket bahasa Indonesia offline.")
+            speak("Pengenalan suara offline belum tersedia. Kamu tetap bisa mengetik perintah tanpa internet.")
+            showOfflineCommandFallback()
             return
         }
         showVoiceListeningUi()
@@ -303,6 +314,24 @@ class MainActivity : Activity() {
             voiceDialog = null
             speak("Fitur pengenalan suara belum bisa dimulai.")
         }
+    }
+
+    private fun showOfflineCommandFallback() {
+        val input = EditText(this).apply {
+            hint = "Contoh: buka YouTube / volume naik / kembali"
+            singleLine = true
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Perintah lokal")
+            .setMessage("Pengenalan suara offline belum tersedia di perangkat. Ketik perintah di bawah ini; pemrosesan tetap dilakukan di HP dan tidak membutuhkan internet.")
+            .setView(input)
+            .setNegativeButton("Batal", null)
+            .setPositiveButton("Jalankan") { _, _ ->
+                val command = input.text.toString().trim().lowercase(Locale("id", "ID"))
+                if (command.isNotBlank()) executeVoiceCommand(command)
+                else speak("Tulis perintahnya dulu ya.")
+            }
+            .show()
     }
 
     private fun showVoiceListeningUi() {
