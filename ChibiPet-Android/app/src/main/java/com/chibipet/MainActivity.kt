@@ -54,6 +54,12 @@ class MainActivity : Activity() {
                     Uri.parse("package:$packageName")))
             }
         }
+        val stop = Button(this).apply {
+            text = "Sembunyikan Chibi Pet"
+            setOnClickListener {
+                stopService(Intent(this@MainActivity, PetOverlayService::class.java))
+            }
+        }
         val note = TextView(this).apply {
             text = "Respons musik membutuhkan izin Akses notifikasi. Chibi Pet hanya membaca status pemutaran dan judul media yang disediakan Android; tidak merekam audio."
             textSize = 13f
@@ -65,6 +71,7 @@ class MainActivity : Activity() {
         layout.addView(permission)
         layout.addView(mediaPermission)
         layout.addView(start)
+        layout.addView(stop)
         layout.addView(note)
         setContentView(layout)
     }
