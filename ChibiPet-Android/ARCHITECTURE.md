@@ -46,6 +46,7 @@
 - Version every persisted schema and migrate forward without deleting unknown fields or old backups.
 - Keep rolling local backups before writing roster or world state.
 - Add unit tests for serialization, migration, breeding inheritance, Jogress lineage, and app denylist.
+- CI runs the character-engine unit tests before assembling the debug APK; passing tests and compilation still require separate physical-device QA.
 - Add instrumentation/manual QA for overlay permission, notification access revocation, Android 12/Oppo background behavior, screen rotation, and Android 14+ foreground-service behavior.
 - A successful CI build proves compilation and artifact creation only; it does not prove runtime behavior on a physical phone.
 - Never claim to understand the content of a video or music stream from its title alone.
