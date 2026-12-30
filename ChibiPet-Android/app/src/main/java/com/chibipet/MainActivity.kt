@@ -22,13 +22,19 @@ class MainActivity : Activity() {
     private lateinit var characters: CharacterRepository
     private lateinit var rosterInfo: TextView
     private var speechOutput: TextToSpeech? = null
+    private var speechReady = false
     private val voiceRequestCode = 4102
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         characters = CharacterRepository(this)
         speechOutput = TextToSpeech(this) { status ->
-            if (status == TextToSpeech.SUCCESS) speechOutput?.language = Locale("id", "ID")
+            speechReady = status == TextToSpeech.SUCCESS
+            if (speechReady) {
+                val languageStatus = speechOutput?.setLanguage(Locale("id", "ID"))
+                if (languageStatus == TextToSpeech.LANG_MISSING_DATA ||
+                    languageStatus == TextToSpeech.LANG_NOT_SUPPORTED) speechReady = false
+            }
         }
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
@@ -237,10 +243,19 @@ class MainActivity : Activity() {
     }
 
     private fun openInstalledApp(requestedName: String) {
+        if (requestedName.isBlank()) {
+            speak("Sebutkan nama aplikasi yang ingin dibuka.")
+            return
+        }
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val matches = packageManager.queryIntentActivities(launcher, PackageManager.MATCH_ALL)
+        val normalizedName = requestedName.trim().lowercase(Locale("id", "ID"))
         val target = matches.firstOrNull {
-            it.loadLabel(packageManager).toString().lowercase(Locale("id", "ID")).contains(requestedName)
+            it.loadLabel(packageManager).toString().trim().lowercase(Locale("id", "ID")) == normalizedName
+        } ?: matches.firstOrNull {
+            it.loadLabel(packageManager).toString().trim().lowercase(Locale("id", "ID")).startsWith(normalizedName)
+        } ?: matches.firstOrNull {
+            it.loadLabel(packageManager).toString().trim().lowercase(Locale("id", "ID")).contains(normalizedName)
         }
         if (target == null) {
             speak("Saya belum menemukan aplikasi bernama $requestedName.")
@@ -272,7 +287,7 @@ class MainActivity : Activity() {
     }
 
     private fun speak(message: String) {
-        speechOutput?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "chibi_voice_reply")
+        if (speechReady) speechOutput?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "chibi_voice_reply")
     }
 
     override fun onDestroy() {
