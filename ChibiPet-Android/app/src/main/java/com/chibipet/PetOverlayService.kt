@@ -161,7 +161,7 @@ class PetOverlayService : Service() {
                             .putInt(KEY_POSITION_X, params.x)
                             .putInt(KEY_POSITION_Y, params.y)
                             .apply()
-                    } else if (character?.isVoiceButtonHit(event.x - dp(10), event.y - dp(10)) == true) {
+                    } else if (character?.isVoiceButtonHit(event.x - 10f, event.y - 10f) == true) {
                         val launch = Intent(this@PetOverlayService, MainActivity::class.java)
                             .putExtra(MainActivity.EXTRA_START_VOICE, true)
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
