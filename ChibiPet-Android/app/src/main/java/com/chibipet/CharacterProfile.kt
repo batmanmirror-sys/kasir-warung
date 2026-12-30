@@ -4,7 +4,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-/** Stable character identity and progression data shared by future game systems. */
 data class CharacterProfile(
     val id: String,
     val name: String,
@@ -17,7 +16,12 @@ data class CharacterProfile(
     val memorySummary: String,
     val hairColor: Long,
     val outfitColor: Long,
-    val accentColor: Long
+    val accentColor: Long,
+    val originType: String = "starter",
+    val traits: List<String> = emptyList(),
+    val skinColor: Long = 0xFFFFE0CB,
+    val outfitId: String = "default",
+    val accessoryIds: List<String> = emptyList()
 ) {
     fun toJson() = JSONObject().apply {
         put("id", id); put("name", name); put("personality", personality)
@@ -25,36 +29,43 @@ data class CharacterProfile(
         put("parentIds", JSONArray(parentIds)); put("relationship", relationship)
         put("memorySummary", memorySummary); put("hairColor", hairColor)
         put("outfitColor", outfitColor); put("accentColor", accentColor)
+        put("originType", originType); put("traits", JSONArray(traits))
+        put("skinColor", skinColor); put("outfitId", outfitId)
+        put("accessoryIds", JSONArray(accessoryIds))
     }
 
     companion object {
-        fun fromJson(json: JSONObject): CharacterProfile {
-            val parents = json.optJSONArray("parentIds") ?: JSONArray()
-            return CharacterProfile(
-                id = json.optString("id", UUID.randomUUID().toString()),
-                name = json.optString("name", "Chibi"),
-                personality = json.optString("personality", "Ramah dan ingin tahu"),
-                voiceId = json.optString("voiceId", "default"),
-                lifeStage = json.optString("lifeStage", "baby"),
-                generation = json.optInt("generation", 0),
-                parentIds = (0 until parents.length()).mapNotNull { i ->
-                    parents.optString(i).takeIf { it.isNotBlank() }
-                },
-                relationship = json.optInt("relationship", 0).coerceIn(0, 100),
-                memorySummary = json.optString("memorySummary", ""),
-                hairColor = json.optLong("hairColor", 0xFF493044),
-                outfitColor = json.optLong("outfitColor", 0xFFF4A7C8),
-                accentColor = json.optLong("accentColor", 0xFFE987B7)
-            )
+        private fun readStrings(json: JSONObject, key: String): List<String> {
+            val array = json.optJSONArray(key) ?: JSONArray()
+            return (0 until array.length()).mapNotNull { i -> array.optString(i).takeIf { it.isNotBlank() } }
         }
-
-        fun starter(name: String = "Mimi", generation: Int = 0, parents: List<String> = emptyList()) =
+        fun fromJson(json: JSONObject) = CharacterProfile(
+            id=json.optString("id", UUID.randomUUID().toString()),
+            name=json.optString("name", "Chibi"),
+            personality=json.optString("personality", "Ramah dan ingin tahu"),
+            voiceId=json.optString("voiceId", "default"),
+            lifeStage=json.optString("lifeStage", "baby"),
+            generation=json.optInt("generation", 0).coerceAtLeast(0),
+            parentIds=readStrings(json, "parentIds"),
+            relationship=json.optInt("relationship", 0).coerceIn(0,100),
+            memorySummary=json.optString("memorySummary", ""),
+            hairColor=json.optLong("hairColor", 0xFF493044),
+            outfitColor=json.optLong("outfitColor", 0xFFF4A7C8),
+            accentColor=json.optLong("accentColor", 0xFFE987B7),
+            originType=json.optString("originType", "starter"),
+            traits=readStrings(json, "traits"),
+            skinColor=json.optLong("skinColor", 0xFFFFE0CB),
+            outfitId=json.optString("outfitId", "default"),
+            accessoryIds=readStrings(json, "accessoryIds")
+        )
+        fun starter(name:String="Mimi", generation:Int=0, parents:List<String> = emptyList()) =
             CharacterProfile(
-                id = UUID.randomUUID().toString(), name = name,
-                personality = "Ramah, ceria, penyayang, dan ingin tahu",
-                voiceId = "default", lifeStage = "baby", generation = generation,
-                parentIds = parents, relationship = 0, memorySummary = "",
-                hairColor = 0xFF493044, outfitColor = 0xFFF4A7C8, accentColor = 0xFFE987B7
+                id=UUID.randomUUID().toString(), name=name,
+                personality="Ramah, ceria, penyayang, dan ingin tahu",
+                voiceId="default", lifeStage="baby", generation=generation,
+                parentIds=parents, relationship=0, memorySummary="",
+                hairColor=0xFF493044, outfitColor=0xFFF4A7C8, accentColor=0xFFE987B7,
+                originType=if(parents.isEmpty()) "starter" else "breeding"
             )
     }
 }
