@@ -246,11 +246,29 @@ class MainActivity : Activity() {
             speak("Saya belum menemukan aplikasi bernama $requestedName.")
             return
         }
+        if (isFinancialOrSensitiveApp(target.activityInfo.packageName)) {
+            speak("Maaf, aplikasi keuangan dan pembayaran tidak boleh saya buka atau kendalikan.")
+            return
+        }
         val launch = packageManager.getLaunchIntentForPackage(target.activityInfo.packageName)
         if (launch != null) {
             speak("Baik, saya buka ${target.loadLabel(packageManager)}.")
             startActivity(launch)
         } else speak("Aplikasi itu tidak bisa dibuka melalui perintah ini.")
+    }
+
+
+    private fun isFinancialOrSensitiveApp(packageName: String): Boolean {
+        val p = packageName.lowercase(Locale.ROOT)
+        val blocked = listOf(
+            "bank", "bca", "bni", "bri", "mandiri", "btn", "bsi", "cimb",
+            "danamon", "permata", "jago", "blu", "seabank", "neo", "gopay",
+            "gojek", "dana", "ovo", "shopee", "linkaja", "grab", "tokopedia",
+            "mwallet", "paylater", "wallet", "payment", "finance", "fintech",
+            "investment", "bibit", "bareksa", "ajaib", "stockbit", "kredivo",
+            "akulaku", "modalku", "indodax", "pintu", "pluang"
+        )
+        return blocked.any { p.contains(it) }
     }
 
     private fun speak(message: String) {
