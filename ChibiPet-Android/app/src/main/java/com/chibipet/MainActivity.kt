@@ -81,7 +81,12 @@ class MainActivity : Activity() {
             .setMessage("Karakter baru akan memiliki identitas dan memori sendiri.")
             .setView(input).setNegativeButton("Batal", null)
             .setPositiveButton("Buat") { _, _ ->
-                characters.create(input.text.toString()); refreshCharacterInfo(); sendCharacterChanged()
+                try {
+                    characters.create(input.text.toString()); refreshCharacterInfo(); sendCharacterChanged()
+                } catch (error: IllegalStateException) {
+                    AlertDialog.Builder(this).setMessage(error.message ?: "Data karakter perlu dipulihkan terlebih dahulu.")
+                        .setPositiveButton("Mengerti", null).show()
+                }
             }.show()
     }
 
