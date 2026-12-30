@@ -14,6 +14,9 @@ import android.os.Bundle
 import android.os.Build
 import android.provider.Settings
 import android.view.Gravity
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -24,7 +27,7 @@ import java.util.Locale
 class MainActivity : Activity() {
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private lateinit var characters: CharacterRepository
-    private lateinit var rosterInfo: TextView
+    private lateinit var characterGallery: LinearLayout
     private var speechOutput: TextToSpeech? = null
     private var speechReady = false
     private var speechRecognizer: SpeechRecognizer? = null
@@ -51,9 +54,19 @@ class MainActivity : Activity() {
             text = "Teman kecilmu sedang disiapkan. Karakter dan datanya disimpan terpisah di perangkat ini."
             textSize = 16f; gravity = Gravity.CENTER; setPadding(0, dp(16), 0, dp(16))
         }
-        rosterInfo = TextView(this).apply { textSize = 15f; gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(12)) }
-        val switchCharacter = Button(this).apply { text = "Ganti karakter"; setOnClickListener { cycleCharacter() } }
-        val newCharacter = Button(this).apply { text = "Tambah karakter"; setOnClickListener { showCreateCharacterDialog() } }
+        val galleryTitle = TextView(this).apply {
+            text = "Koleksi Karakter"; textSize = 21f; gravity = Gravity.CENTER
+            setPadding(0, dp(18), 0, dp(8))
+        }
+        val galleryHint = TextView(this).apply {
+            text = "Ketuk karakter yang ingin kamu gunakan. Karakter aktif ditandai bingkai merah muda."
+            textSize = 13f; gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(10))
+        }
+        characterGallery = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(4), dp(4), dp(4), dp(12))
+        }
+        val newCharacter = Button(this).apply { text = "＋ Tambah karakter"; setOnClickListener { showCreateCharacterDialog() } }
         val breed = Button(this).apply { text = "Breeding / Buat keturunan"; setOnClickListener { choosePartner(false) } }
         val jogress = Button(this).apply { text = "Jogress / Gabungkan karakter"; setOnClickListener { choosePartner(true) } }
         val customize = Button(this).apply { text = "Kostumisasi warna"; setOnClickListener { showCustomization() } }
@@ -87,7 +100,7 @@ class MainActivity : Activity() {
             text = "Akses notifikasi diperlukan Android untuk membaca sesi media. Izin sistem ini secara teknis juga memberi akses ke notifikasi, tetapi Chibi Pet tidak membaca atau menyimpan isi notifikasi. Aplikasi hanya mengambil status pemutaran dan judul media; tidak merekam audio. Data karakter saat ini disimpan lokal di perangkat."
             textSize = 13f; gravity = Gravity.CENTER; setPadding(0, dp(18), 0, 0)
         }
-        listOf(title, intro, rosterInfo, switchCharacter, newCharacter, breed, jogress, customize, voice, accessibilityPermission, permission, mediaPermission, start, stop, note).forEach(layout::addView)
+        listOf(title, intro, galleryTitle, galleryHint, characterGallery, newCharacter, breed, jogress, customize, voice, accessibilityPermission, permission, mediaPermission, start, stop, note).forEach(layout::addView)
         ScrollView(this).apply { addView(layout) }.also { setContentView(it) }; refreshCharacterInfo()
         if (intent.getBooleanExtra(EXTRA_START_VOICE, false)) window.decorView.post { startVoiceInput() }
     }
@@ -101,19 +114,60 @@ class MainActivity : Activity() {
     override fun onResume() { super.onResume(); if (::characters.isInitialized) refreshCharacterInfo() }
 
     private fun refreshCharacterInfo() {
-        val roster = characters.all(); val active = characters.active()
-        rosterInfo.text = "Karakter aktif: ${active.name}\nSifat: ${active.personality}\nTahap: ${active.lifeStage} • Generasi ${active.generation}\nKoleksi: ${roster.size} karakter"
-    }
-
-    private fun cycleCharacter() {
+        if (!::characterGallery.isInitialized) return
         val roster = characters.all()
-        if (roster.size < 2) {
-            AlertDialog.Builder(this).setMessage("Koleksi baru punya satu karakter. Tambahkan karakter lain dulu.")
-                .setPositiveButton("Mengerti", null).show(); return
+        val activeId = characters.active().id
+        characterGallery.removeAllViews()
+        roster.forEach { profile ->
+            val selected = profile.id == activeId
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10), dp(10), dp(10), dp(10))
+                background = GradientDrawable().apply {
+                    setColor(if (selected) 0xFFFFF0F5.toInt() else Color.WHITE)
+                    cornerRadius = dp(18).toFloat()
+                    setStroke(dp(if (selected) 2 else 1), if (selected) 0xFFE85D91.toInt() else 0xFFE7DDE4.toInt())
+                }
+                isClickable = true
+                isFocusable = true
+                contentDescription = "Pilih karakter ${profile.name}"
+                setOnClickListener {
+                    if (characters.select(profile.id)) {
+                        refreshCharacterInfo()
+                        sendCharacterChanged()
+                    }
+                }
+            }
+            val preview = ChibiCharacterView(this, profile).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(112), dp(128))
+                startIdleAnimation()
+                isClickable = false
+            }
+            val details = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), 0, 0, 0)
+            }
+            details.addView(TextView(this).apply {
+                text = profile.name; textSize = 19f; setTextColor(0xFF382638.toInt())
+            })
+            details.addView(TextView(this).apply {
+                text = if (selected) "✓  SEDANG DIGUNAKAN" else "Ketuk untuk memilih"
+                textSize = 12f
+                setTextColor(if (selected) 0xFFC83E78.toInt() else 0xFF756875.toInt())
+                setPadding(0, dp(5), 0, dp(5))
+            })
+            details.addView(TextView(this).apply {
+                text = "${profile.lifeStage.replaceFirstChar { it.uppercase() }} • Generasi ${profile.generation}\n${profile.personality}"
+                textSize = 12f; setTextColor(0xFF665A67.toInt())
+            })
+            card.addView(preview)
+            card.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
+            characterGallery.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = dp(9)
+            })
         }
-        val index = roster.indexOfFirst { it.id == characters.active().id }.coerceAtLeast(0)
-        characters.select(roster[(index + 1) % roster.size].id)
-        refreshCharacterInfo(); sendCharacterChanged()
     }
 
     private fun showCreateCharacterDialog() {
