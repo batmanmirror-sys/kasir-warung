@@ -1,6 +1,8 @@
 package com.chibipet
 
 import android.content.Intent
+import android.content.ComponentName
+import android.media.session.MediaSessionManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.PlaybackState
@@ -46,7 +48,10 @@ class MediaSessionObserverService : NotificationListenerService() {
     }
 
     private fun refreshSessions() {
-        val sessions = try { activeSessions ?: emptyList() } catch (_: SecurityException) { emptyList() }
+        val sessions: List<MediaController> = try {
+            val manager = getSystemService(MEDIA_SESSION_SERVICE) as MediaSessionManager
+            manager.getActiveSessions(ComponentName(packageName, javaClass.name))
+        } catch (_: SecurityException) { emptyList() }
         controllers.forEach { it.unregisterCallback(callback) }
         controllers.clear()
         controllers.addAll(sessions)
