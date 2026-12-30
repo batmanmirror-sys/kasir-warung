@@ -7,18 +7,20 @@ import org.json.JSONException
 /** Local-first roster. Every character has an independent identity and memory record. */
 class CharacterRepository(context: Context) {
     private val prefs = context.getSharedPreferences("chibi_pet_characters_v1", Context.MODE_PRIVATE)
+    private var storageDamaged = false
 
     @Synchronized
     fun all(): List<CharacterProfile> {
         val raw = prefs.getString(KEY_ROSTER, null) ?: return seed()
         return try {
-            parseRoster(raw).ifEmpty { seed() }
+            parseRoster(raw).ifEmpty { seed() }.also { storageDamaged = false }
         } catch (_: JSONException) {
             val backup = prefs.getString(KEY_ROSTER_BACKUP, null)
             if (backup != null) {
                 try {
                     val recovered = parseRoster(backup)
                     if (recovered.isNotEmpty()) {
+                        storageDamaged = false
                         prefs.edit().putString(KEY_ROSTER, backup).apply()
                         return recovered
                     }
@@ -27,6 +29,7 @@ class CharacterRepository(context: Context) {
                 }
             }
             // Preserve the damaged payload rather than silently replacing it.
+            storageDamaged = true
             listOf(CharacterProfile.starter("Pemulihan"))
         }
     }
@@ -56,7 +59,7 @@ class CharacterRepository(context: Context) {
     @Synchronized
     fun create(name: String): CharacterProfile {
         val roster = all().toMutableList()
-        if (roster.any { it.name == "Pemulihan" } && prefs.contains(KEY_ROSTER)) {
+        if (storageDamaged) {
             throw IllegalStateException("Data karakter perlu dipulihkan sebelum bisa diubah.")
         }
         val safeName = name.trim().take(24).ifBlank { "Chibi ${roster.size + 1}" }
