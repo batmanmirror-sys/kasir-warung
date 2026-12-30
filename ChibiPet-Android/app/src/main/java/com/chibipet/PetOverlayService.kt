@@ -65,9 +65,28 @@ class PetOverlayService : Service() {
         speechOutput = TextToSpeech(this) { status ->
             speechReady = status == TextToSpeech.SUCCESS
             if (speechReady) {
-                val languageStatus = speechOutput?.setLanguage(Locale("id", "ID"))
+                val tts = speechOutput
+                val languageStatus = tts?.setLanguage(Locale("id", "ID"))
                 if (languageStatus == TextToSpeech.LANG_MISSING_DATA ||
-                    languageStatus == TextToSpeech.LANG_NOT_SUPPORTED) speechReady = false
+                    languageStatus == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    speechReady = false
+                } else if (tts != null) {
+                    // Give the companion a lighter, brighter anime-chibi delivery.
+                    // Prefer an installed Indonesian voice that works offline.
+                    val localIndonesianVoice = tts.voices
+                        ?.filter { it.locale.language == "id" && !it.isNetworkConnectionRequired }
+                        ?.sortedByDescending { voice ->
+                            val name = voice.name.lowercase(Locale.ROOT)
+                            when {
+                                "female" in name || "woman" in name || "fem" in name -> 3
+                                else -> 1
+                            }
+                        }
+                        ?.firstOrNull()
+                    if (localIndonesianVoice != null) tts.voice = localIndonesianVoice
+                    tts.setPitch(1.32f)
+                    tts.setSpeechRate(0.91f)
+                }
             }
         }
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
@@ -222,7 +241,6 @@ class PetOverlayService : Service() {
     private fun speakReaction(message: String) {
         if (!speechReady) return
         character?.setExpression(ChibiCharacterView.Expression.TALKING)
-        speechOutput?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "chibi_overlay_reaction")
         speechOutput?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {
                 character?.post { character?.setExpression(ChibiCharacterView.Expression.TALKING) }
@@ -235,6 +253,7 @@ class PetOverlayService : Service() {
                 character?.post { character?.setExpression(ChibiCharacterView.Expression.IDLE) }
             }
         })
+        speechOutput?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "chibi_overlay_reaction")
     }
     override fun onDestroy() {
         stopDance(); bubble?.removeCallbacks(hideBubble)
