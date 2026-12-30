@@ -366,9 +366,28 @@ class MainActivity : Activity() {
                 sendAccessibilityCommand(ChibiAccessibilityService.ACTION_GO_BACK, "Kembali.")
             command.contains("recent") || command.contains("aplikasi terakhir") ->
                 sendAccessibilityCommand(ChibiAccessibilityService.ACTION_OPEN_RECENTS, "Membuka aplikasi terbaru.")
+            command.startsWith("cari lagu ") || command.startsWith("putar lagu ") ||
+                command.startsWith("cari musik ") || command.startsWith("putar musik ") -> {
+                val query = command.substringAfter(' ').substringAfter(' ').trim()
+                searchYouTube(query)
+            }
             command.startsWith("buka ") || command.startsWith("jalankan ") ->
                 openInstalledApp(command.removePrefix("buka ").removePrefix("jalankan ").trim())
-            else -> speak("Maaf, perintah itu belum saya kenali. Coba katakan buka aplikasi, volume naik, kembali, atau beranda.")
+            else -> speak("Maaf, perintah itu belum saya kenali. Coba buka aplikasi, cari lagu, volume naik, kembali, atau beranda.")
+        }
+    }
+
+    private fun searchYouTube(query: String) {
+        if (query.isBlank()) {
+            speak("Lagu apa yang ingin kamu cari?")
+            return
+        }
+        val searchUri = Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(query))
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, searchUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            speak("Aku carikan $query di YouTube.")
+        } catch (_: Exception) {
+            speak("Aku belum bisa membuka pencarian YouTube sekarang.")
         }
     }
 
