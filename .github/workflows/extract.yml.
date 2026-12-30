@@ -1,6 +1,9 @@
 name: Extract Chibi Pet ZIP
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -9,11 +12,13 @@ permissions:
 jobs:
   extract:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout Chibi Pet branch
         uses: actions/checkout@v4
         with:
           ref: chibi-pet
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Extract ZIP
         run: |
@@ -26,4 +31,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add .
           git commit -m "Extract Chibi Pet source"
-          git push origin chibi-pet
+          git push origin HEAD:chibi-pet
