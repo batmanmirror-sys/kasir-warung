@@ -61,7 +61,7 @@ class MainActivity : Activity() {
         }
         val title = TextView(this).apply { text = "Chibi Pet"; textSize = 30f; gravity = Gravity.CENTER }
         val intro = TextView(this).apply {
-            text = "Teman kecilmu sedang disiapkan. Karakter, memori, suara, dan perintah dasar berjalan secara lokal tanpa internet. Pencarian YouTube tetap membutuhkan internet."
+            text = "Teman kecilmu siap menemani. Model avatar 3D Akane/Nilla perlu diunduh sekali saat pertama dipilih, lalu disimpan di perangkat untuk pemakaian berikutnya. Suara sistem dan data karakter tetap diproses lokal."
             textSize = 16f; gravity = Gravity.CENTER; setPadding(0, dp(16), 0, dp(16))
         }
         val galleryTitle = TextView(this).apply {
