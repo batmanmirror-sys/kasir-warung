@@ -63,6 +63,7 @@ class PetOverlayService : Service() {
         }
     }
     private var danceAnimator: AnimatorSet? = null
+    private var builtInAnimationCount = 0
     private var wasPlaying = false
     private var lastTitle: String? = null
     private var speechOutput: TextToSpeech? = null
@@ -203,6 +204,8 @@ class PetOverlayService : Service() {
                 config = AvatarConfig(backgroundColor = floatArrayOf(0f, 0f, 0f, 0f))
             ).apply {
                 setBackgroundColor(Color.TRANSPARENT)
+                // Keep transparent 3D content above the app window, but below sibling overlay UI.
+                setZOrderMediaOverlay(true)
                 holder.setFormat(PixelFormat.TRANSLUCENT)
                 val owner = OverlayAvatarLifecycleOwner()
                 owner.start()
@@ -280,7 +283,16 @@ class PetOverlayService : Service() {
         showBubble("Menyiapkan avatar 3D ${profile.name}…")
         Thread({
             try {
-                val file = AvatarModelCatalog.obtain(this, model)
+                val file = AvatarModelCatalog.obtain(this, model) { downloaded, total ->
+                    if (total > 0L) {
+                        val percent = ((downloaded * 100L) / total).toInt().coerceIn(0, 100)
+                        if (percent % 10 == 0) view.post {
+                            if (avatar3d === view) showBubble("Mengunduh ${profile.name}… $percent%")
+                        }
+                    } else if (downloaded == 0L) view.post {
+                        if (avatar3d === view) showBubble("Mengunduh avatar ${profile.name}…")
+                    }
+                }
                 view.post { waitForRendererAndLoad(profile, view, file, 0) }
             } catch (error: Exception) {
                 view.post {
@@ -316,8 +328,10 @@ class PetOverlayService : Service() {
                     }
                 }
                 is AvatarState.Ready -> {
+                    builtInAnimationCount = state.animationCount
                     view.controller.setBreathEnabled(true)
                     view.controller.setSpringBoneEnabled(true)
+                    view.controller.setExpressionTransitionDuration(250L)
                     startBlinkLoop(view)
                     showBubble("Hai! Aku ${profile.name} ♡")
                 }
@@ -348,6 +362,7 @@ class PetOverlayService : Service() {
         petView = null
         character = null
         avatar3d = null
+        builtInAnimationCount = 0
         bubble = null
         ensurePetVisible()
     }
@@ -372,21 +387,35 @@ class PetOverlayService : Service() {
 
     private fun dp(value:Int)=(value*resources.displayMetrics.density).toInt()
     private fun startDance() {
-        val pet: View = avatar3d ?: character ?: return
-        if(danceAnimator?.isRunning==true) return
-        val sway=ObjectAnimator.ofFloat(pet,View.ROTATION,-5f,5f).apply {
-            duration=360; repeatCount=ObjectAnimator.INFINITE; repeatMode=ObjectAnimator.REVERSE
-            interpolator=AccelerateDecelerateInterpolator()
+        val modelView = avatar3d
+        if (modelView != null) {
+            // Do not rotate the entire 3D surface as a fake body dance.
+            if (builtInAnimationCount > 0) modelView.controller.playAnimation(0, true)
+            else showBubble("Animasi tubuh Bibi belum tersedia.")
+            return
         }
-        val bounce=ObjectAnimator.ofFloat(pet,View.TRANSLATION_Y,0f,-dp(7).toFloat()).apply {
-            duration=280; repeatCount=ObjectAnimator.INFINITE; repeatMode=ObjectAnimator.REVERSE
-            interpolator=AccelerateDecelerateInterpolator()
+        val pet: View = character ?: return
+        if (danceAnimator?.isRunning == true) return
+        val sway = ObjectAnimator.ofFloat(pet, View.ROTATION, -5f, 5f).apply {
+            duration = 360
+            repeatCount = ObjectAnimator.INFINITE
+            repeatMode = ObjectAnimator.REVERSE
+            interpolator = AccelerateDecelerateInterpolator()
         }
-        danceAnimator=AnimatorSet().apply { playTogether(sway,bounce); start() }
+        val bounce = ObjectAnimator.ofFloat(pet, View.TRANSLATION_Y, 0f, -dp(7).toFloat()).apply {
+            duration = 280
+            repeatCount = ObjectAnimator.INFINITE
+            repeatMode = ObjectAnimator.REVERSE
+            interpolator = AccelerateDecelerateInterpolator()
+        }
+        danceAnimator = AnimatorSet().apply { playTogether(sway, bounce); start() }
     }
+
     private fun stopDance() {
-        danceAnimator?.cancel(); danceAnimator=null
-        (avatar3d ?: character)?.apply { rotation=0f; translationY=0f }
+        danceAnimator?.cancel()
+        danceAnimator = null
+        avatar3d?.let { if (builtInAnimationCount > 0) it.controller.stopAnimation() }
+        character?.apply { rotation = 0f; translationY = 0f }
     }
     private fun showBubble(message:String) {
         bubble?.apply { text=message; visibility=View.VISIBLE; removeCallbacks(hideBubble); postDelayed(hideBubble,3200) }
