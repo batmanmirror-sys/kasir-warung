@@ -29,5 +29,7 @@ kotlin {
 dependencies {
     // Fork build with transparent surfaces and VRMA rig diagnostics.
     implementation("com.github.batmanmirror-sys.AIAvatar-SDK:corelib:f51f47f")
+    // CPU ONNX inference for the manually installed Nina v3 voice model.
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.26.0")
     testImplementation("junit:junit:4.13.2")
 }
