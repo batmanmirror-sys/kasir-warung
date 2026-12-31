@@ -21,6 +21,7 @@ import android.os.IBinder
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
+import android.util.Log
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
@@ -50,6 +51,17 @@ class PetOverlayService : Service() {
     private var avatar3d: AvatarSurfaceView? = null
     private var displayedAvatarModelId: String? = null
     private val blinkHandler = Handler(Looper.getMainLooper())
+    private val overlayWatchdog = Handler(Looper.getMainLooper())
+    private val overlayWatchdogRunnable = object : Runnable {
+        override fun run() {
+            if (Settings.canDrawOverlays(this@PetOverlayService) &&
+                petView?.isAttachedToWindow != true) {
+                Log.w(TAG, "Overlay detached while service is alive; attempting recovery.")
+                ensurePetVisible()
+            }
+            overlayWatchdog.postDelayed(this, OVERLAY_WATCHDOG_INTERVAL_MS)
+        }
+    }
     private var blinkView: AvatarSurfaceView? = null
     private val blinkRunnable = object : Runnable {
         override fun run() {
@@ -143,6 +155,9 @@ class PetOverlayService : Service() {
         // Permission may have been revoked before Android recreates a sticky service.
         // Route initial startup through the same guarded path used after screen wake.
         ensurePetVisible()
+        overlayWatchdog.removeCallbacks(overlayWatchdogRunnable)
+        overlayWatchdog.postDelayed(overlayWatchdogRunnable, OVERLAY_WATCHDOG_INTERVAL_MS)
+        Log.i(TAG, "Foreground overlay service created.")
     }
 
     private fun handleMediaState(intent: Intent) {
@@ -188,8 +203,17 @@ class PetOverlayService : Service() {
             character = null
             bubble = null
         }
-        try { showPet() } catch (_: Exception) {
-            // A transient window/token failure should not crash the foreground service.
+        try {
+            showPet()
+        } catch (error: Exception) {
+            // Keep the foreground service alive and release any partially-created renderer.
+            Log.e(TAG, "Unable to attach floating pet window.", error)
+            stopBlinkLoop()
+            avatarLifecycleOwner?.destroy()
+            avatarLifecycleOwner = null
+            avatar3d = null
+            character = null
+            bubble = null
             petView = null
         }
     }
@@ -645,6 +669,8 @@ class PetOverlayService : Service() {
     }
 
     override fun onDestroy() {
+        Log.w(TAG, "Foreground overlay service is being destroyed.")
+        overlayWatchdog.removeCallbacks(overlayWatchdogRunnable)
         stopDance(); stopBlinkLoop(); closeAppPicker(); bubble?.removeCallbacks(hideBubble)
         speechOutput?.stop()
         speechOutput?.shutdown()
@@ -674,6 +700,8 @@ class PetOverlayService : Service() {
     }
 
     companion object {
+        private const val TAG = "ChibiPetOverlay"
+        private const val OVERLAY_WATCHDOG_INTERVAL_MS = 5_000L
         const val ACTION_CHARACTER_CHANGED="com.chibipet.CHARACTER_CHANGED"
         private const val POSITION_PREFS = "chibi_pet_overlay_position_v1"
         private const val KEY_POSITION_X = "x"
