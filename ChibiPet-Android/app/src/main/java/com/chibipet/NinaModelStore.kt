@@ -61,6 +61,10 @@ class NinaModelStore(context: Context) {
     }
 
     @Synchronized
+    fun verifyRuntime(): NinaOnnxEngine.Verification =
+        NinaOnnxEngine.verify(modelFile, configFile)
+
+    @Synchronized
     fun delete() {
         directory.deleteRecursively()
     }
