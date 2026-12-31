@@ -22,9 +22,13 @@ class CharacterRepository(context: Context) {
                 if (none { it.avatarModelId == "akane" }) add(CharacterProfile.akane())
                 if (none { it.avatarModelId == "nilla" }) add(CharacterProfile.nilla())
             }
-            if (withTemporaryAvatars.size != migrated.size) save(withTemporaryAvatars)
-            if (migrated.size == 1 && migrated.first().name == "Mimi") {
-                prefs.edit().putString(KEY_ACTIVE, CharacterProfile.akane().id).apply()
+            if (withTemporaryAvatars.size != migrated.size) {
+                save(withTemporaryAvatars)
+                val selectedId = prefs.getString(KEY_ACTIVE, null)
+                val selectedProfile = migrated.firstOrNull { it.id == selectedId }
+                if (selectedProfile == null || selectedProfile.originType == "onmyoji_shiranui") {
+                    prefs.edit().putString(KEY_ACTIVE, withTemporaryAvatars.first { it.avatarModelId == "akane" }.id).apply()
+                }
             }
             withTemporaryAvatars.also { storageDamaged = false }
         } catch (_: JSONException) {
