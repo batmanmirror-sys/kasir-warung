@@ -351,7 +351,10 @@ class PetOverlayService : Service() {
         val mediaTitle = TextView(this).apply {
             textSize = 10f
             maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
+            isSingleLine = true
+            ellipsize = android.text.TextUtils.TruncateAt.MARQUEE
+            marqueeRepeatLimit = -1
+            isSelected = true
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             setPadding(dp(8), dp(4), dp(8), dp(4))
