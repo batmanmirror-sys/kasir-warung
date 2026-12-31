@@ -301,24 +301,23 @@ class PetOverlayService : Service() {
         if (avatar3d !== view || !view.isAttachedToWindow ||
             profile.avatarModelId != displayedAvatarModelId) return
         try {
-            // corelib 0.1.5 does not expose rendererAttached. Its controller
-            // reports this transient state until AvatarSurfaceView attaches.
-            val beforeLoad = view.controller.state.value
-            if (beforeLoad is AvatarState.Error &&
-                beforeLoad.message.contains("Renderer not attached", ignoreCase = true)) {
-                if (attempt >= 40) {
-                    showBubble("Renderer 3D belum siap. Coba tampilkan ulang Chibi Pet.")
-                } else view.postDelayed({
-                    waitForRendererAndLoad(profile, view, file, attempt + 1)
-                }, 100L)
-                return
-            }
+            // corelib 0.1.5 does not expose rendererAttached. Attempt the load;
+            // when the renderer is not attached yet, retry the same operation.
             view.controller.loadModelFromFile(file.absolutePath)
-            view.controller.setBreathEnabled(true)
-            view.controller.setSpringBoneEnabled(true)
             when (val state = view.controller.state.value) {
-                is AvatarState.Error -> showBubble("Gagal memuat ${profile.name}: ${state.message}")
+                is AvatarState.Error -> {
+                    if (state.message.contains("Renderer not attached", ignoreCase = true) &&
+                        attempt < 40) {
+                        view.postDelayed({
+                            waitForRendererAndLoad(profile, view, file, attempt + 1)
+                        }, 100L)
+                    } else {
+                        showBubble("Gagal memuat ${profile.name}: ${state.message}")
+                    }
+                }
                 is AvatarState.Ready -> {
+                    view.controller.setBreathEnabled(true)
+                    view.controller.setSpringBoneEnabled(true)
                     startBlinkLoop(view)
                     showBubble("Hai! Aku ${profile.name} ♡")
                 }
