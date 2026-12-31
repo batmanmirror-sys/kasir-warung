@@ -55,6 +55,9 @@ class PetOverlayService : Service() {
     private val motionHandler = Handler(Looper.getMainLooper())
     private var motionMode = "stay"
     private var motionStartedAt = 0L
+    // The user's drag position is the center of the free-wander patrol area.
+    private var wanderAnchorX = 0
+    private var wanderAnchorY = 0
     private val motionRunnable = object : Runnable {
         override fun run() {
             val root = petView
@@ -74,24 +77,20 @@ class PetOverlayService : Service() {
                     else -> Pair(l,b-(d-2f*w-h))
                 }
             } else {
-                // "wander" is a deliberate left-right patrol, not a slow sine drift.
-                // A triangle wave gives constant horizontal speed and a clear turnaround.
-                val left = minX.toFloat()
-                val right = maxX.toFloat()
-                val width = (right - left).coerceAtLeast(1f)
-                val travel = (t * dp(42).toFloat()) % (2f * width)
-                val movingRight = travel <= width
-                val x = if (movingRight) left + travel else right - (travel - width)
-                val centerY = ((minY + maxY) / 2f).toFloat()
-                Pair(x, centerY + kotlin.math.sin(t * .55f) * dp(9))
+                // Wander stays near the position chosen by the user with drag.
+                // A smooth, slow oscillation avoids abrupt turnarounds and screen-wide travel.
+                val anchorX = wanderAnchorX.coerceIn(minX, maxX).toFloat()
+                val anchorY = wanderAnchorY.coerceIn(minY, maxY).toFloat()
+                val radius = dp(90).toFloat()
+                val phase = t * 0.28f
+                val x = (anchorX + kotlin.math.sin(phase) * radius).coerceIn(minX.toFloat(), maxX.toFloat())
+                Pair(x, anchorY + kotlin.math.sin(t * 0.55f) * dp(4))
             }
             params.x=point.first.toInt().coerceIn(minX,maxX)
             params.y=point.second.toInt().coerceIn(minY,maxY)
             // Flip only the character, never the speech bubble or overlay container.
             if (motionMode == "wander") {
-                val width = (maxX - minX).coerceAtLeast(1).toFloat()
-                val travel = (t * dp(42).toFloat()) % (2f * width)
-                val movingRight = travel <= width
+                val movingRight = kotlin.math.cos(t * 0.28f) >= 0f
                 (character as? View ?: avatar3d)?.scaleX = if (movingRight) 1f else -1f
             }
             try { windowManager.updateViewLayout(root,params) } catch (_:Exception) { return }
@@ -563,7 +562,12 @@ class PetOverlayService : Service() {
 
     private fun restartMotion() {
         motionHandler.removeCallbacks(motionRunnable)
-        if (motionMode == "stay" || petView?.isAttachedToWindow != true) return
+        if (petView?.isAttachedToWindow != true) return
+        // Capture the current overlay position whenever motion starts or its mode changes.
+        // In wander mode this becomes the center of the user's chosen patrol area.
+        wanderAnchorX = params.x
+        wanderAnchorY = params.y
+        if (motionMode == "stay") return
         motionStartedAt = android.os.SystemClock.uptimeMillis()
         motionHandler.post(motionRunnable)
     }
