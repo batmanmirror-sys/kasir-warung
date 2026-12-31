@@ -125,7 +125,6 @@ class PetOverlayService : Service() {
     private var danceAnimator: AnimatorSet? = null
     private var builtInAnimationCount = 0
     private var wasPlaying = false
-    private var lastTitle: String? = null
     private var speechOutput: TextToSpeech? = null
     private var speechReady = false
     private var pendingSpeechText: String? = null
@@ -244,15 +243,7 @@ class PetOverlayService : Service() {
             text = title.orEmpty()
             visibility = if (showTitle) View.VISIBLE else View.GONE
         }
-        if (playing) {
-            startDance()
-            val message = if (title.isNullOrBlank()) "Asyik, musiknya menyala! ♫"
-                else "${characters.active().name} ikut menikmati: $title ♫"
-            if (!wasPlaying || title != lastTitle) showBubble(message)
-        } else {
-            stopDance(); if (wasPlaying) showBubble("Musiknya berhenti. Mau putar lagi? ♡")
-        }
-        wasPlaying = playing; lastTitle = if (playing) title else null
+        // Media tracking only updates the title label; it does not trigger character animation or speech.
     }
 
     private fun startAsForeground() {
