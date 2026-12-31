@@ -21,13 +21,14 @@ class CharacterRepository(context: Context) {
             val withTemporaryAvatars = migrated.toMutableList().apply {
                 if (none { it.avatarModelId == "akane" }) add(CharacterProfile.akane())
                 if (none { it.avatarModelId == "nilla" }) add(CharacterProfile.nilla())
+                if (none { it.avatarModelId == "bibi" }) add(CharacterProfile.bibi())
             }
             if (withTemporaryAvatars.size != migrated.size) {
                 save(withTemporaryAvatars)
                 val selectedId = prefs.getString(KEY_ACTIVE, null)
                 val selectedProfile = migrated.firstOrNull { it.id == selectedId }
-                if (selectedProfile == null || selectedProfile.originType == "onmyoji_shiranui") {
-                    prefs.edit().putString(KEY_ACTIVE, withTemporaryAvatars.first { it.avatarModelId == "akane" }.id).apply()
+                if (selectedProfile == null || selectedProfile.avatarModelId == "akane") {
+                    prefs.edit().putString(KEY_ACTIVE, withTemporaryAvatars.first { it.avatarModelId == "bibi" }.id).apply()
                 }
             }
             withTemporaryAvatars.also { storageDamaged = false }
@@ -121,9 +122,9 @@ class CharacterRepository(context: Context) {
     }
 
     private fun seed(): List<CharacterProfile> {
-        val initial = listOf(CharacterProfile.shiranui(), CharacterProfile.akane(), CharacterProfile.nilla())
+        val initial = listOf(CharacterProfile.shiranui(), CharacterProfile.bibi(), CharacterProfile.akane(), CharacterProfile.nilla())
         save(initial)
-        prefs.edit().putString(KEY_ACTIVE, initial.first { it.avatarModelId == "akane" }.id).apply()
+        prefs.edit().putString(KEY_ACTIVE, initial.first { it.avatarModelId == "bibi" }.id).apply()
         return initial
     }
 
