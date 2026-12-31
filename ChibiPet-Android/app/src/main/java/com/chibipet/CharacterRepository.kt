@@ -16,12 +16,17 @@ class CharacterRepository(context: Context) {
             val parsed = parseRoster(raw).ifEmpty { seed() }
             val migrated = if (parsed.size == 1 && parsed.first().name == "Mimi" &&
                 parsed.first().originType == "starter" && parsed.first().generation == 0) {
-                listOf(CharacterProfile.shiranui()).also { replacement ->
-                    save(replacement)
-                    prefs.edit().putString(KEY_ACTIVE, replacement.first().id).apply()
-                }
+                listOf(CharacterProfile.shiranui())
             } else parsed
-            migrated.also { storageDamaged = false }
+            val withTemporaryAvatars = migrated.toMutableList().apply {
+                if (none { it.avatarModelId == "akane" }) add(CharacterProfile.akane())
+                if (none { it.avatarModelId == "nilla" }) add(CharacterProfile.nilla())
+            }
+            if (withTemporaryAvatars.size != migrated.size) save(withTemporaryAvatars)
+            if (migrated.size == 1 && migrated.first().name == "Mimi") {
+                prefs.edit().putString(KEY_ACTIVE, CharacterProfile.akane().id).apply()
+            }
+            withTemporaryAvatars.also { storageDamaged = false }
         } catch (_: JSONException) {
             val backup = prefs.getString(KEY_ROSTER_BACKUP, null)
             if (backup != null) {
@@ -112,9 +117,9 @@ class CharacterRepository(context: Context) {
     }
 
     private fun seed(): List<CharacterProfile> {
-        val initial = listOf(CharacterProfile.shiranui())
+        val initial = listOf(CharacterProfile.shiranui(), CharacterProfile.akane(), CharacterProfile.nilla())
         save(initial)
-        prefs.edit().putString(KEY_ACTIVE, initial.first().id).apply()
+        prefs.edit().putString(KEY_ACTIVE, initial.first { it.avatarModelId == "akane" }.id).apply()
         return initial
     }
 
