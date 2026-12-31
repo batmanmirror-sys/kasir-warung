@@ -28,6 +28,6 @@ kotlin {
 
 dependencies {
     // Fork build with Filament SurfaceView transparency support.
-    implementation("com.github.batmanmirror-sys.AIAvatar-SDK:corelib:521f7a2")
+    implementation("com.github.batmanmirror-sys.AIAvatar-SDK:corelib:2b1f714")
     testImplementation("junit:junit:4.13.2")
 }
