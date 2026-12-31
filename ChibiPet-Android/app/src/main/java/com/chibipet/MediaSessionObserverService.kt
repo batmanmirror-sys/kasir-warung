@@ -100,7 +100,11 @@ class MediaSessionObserverService : NotificationListenerService() {
     }
 
     private fun publishState(state: PlaybackState?) {
-        val title = activeController?.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)
+        val metadata = activeController?.metadata
+        val title = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)
+            ?.takeIf { it.isNotBlank() }
+            ?: metadata?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)?.takeIf { it.isNotBlank() }
+            ?: metadata?.getString(MediaMetadata.METADATA_KEY_DESCRIPTION)?.takeIf { it.isNotBlank() }
         publish(state?.state == PlaybackState.STATE_PLAYING, title, activeController?.packageName)
     }
 
