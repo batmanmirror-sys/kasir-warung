@@ -352,9 +352,11 @@ class PetOverlayService : Service() {
             textSize = 10f
             maxLines = 1
             isSingleLine = true
+            setHorizontallyScrolling(true)
             ellipsize = android.text.TextUtils.TruncateAt.MARQUEE
             marqueeRepeatLimit = -1
             isSelected = true
+            isFocusable = false
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             setPadding(dp(8), dp(4), dp(8), dp(4))
@@ -367,7 +369,8 @@ class PetOverlayService : Service() {
         mediaTitleView = mediaTitle
         root.addView(pet,FrameLayout.LayoutParams(dp(170),dp(190),Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         root.addView(speech,FrameLayout.LayoutParams(-2,-2,Gravity.TOP or Gravity.CENTER_HORIZONTAL))
-        root.addView(mediaTitle,FrameLayout.LayoutParams(dp(186),dp(28),Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+        // Keep the ticker close to the requested 2.5 cm width; long titles scroll inside it.
+        root.addView(mediaTitle,FrameLayout.LayoutParams(dp(96),dp(28),Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         val savedPosition = getSharedPreferences(POSITION_PREFS, Context.MODE_PRIVATE)
         val metrics = resources.displayMetrics
         params=WindowManager.LayoutParams(dp(190),dp(226),WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
