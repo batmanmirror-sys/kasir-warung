@@ -41,9 +41,11 @@ class PetResponsesTest {
             personality = "Agresif dan spontan", traits = listOf("berisik")
         )
         val elegant = CharacterProfile.shiranui()
+        val warm = CharacterProfile.bibi()
         assertEquals(CharacterArchetype.SHY, CharacterPersonality.resolve(shy))
         assertEquals(CharacterArchetype.ENERGETIC, CharacterPersonality.resolve(energetic))
         assertEquals(CharacterArchetype.ELEGANT, CharacterPersonality.resolve(elegant))
+        assertEquals(CharacterArchetype.WARM, CharacterPersonality.resolve(warm))
         assertTrue(PetResponses.touch(shy).speech.isNotBlank())
         assertTrue(PetResponses.touch(energetic).speech.isNotBlank())
         assertTrue(CharacterPersonality.voiceStyle(shy).pitch !=
