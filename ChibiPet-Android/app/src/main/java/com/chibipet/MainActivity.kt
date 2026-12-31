@@ -316,7 +316,8 @@ class MainActivity : Activity() {
         val choices = arrayOf(
             "Pilih model Nina (.onnx)",
             "Pilih konfigurasi Nina (.json)",
-            "Hapus file Nina yang terpasang"
+            "Hapus file Nina yang terpasang",
+            "Periksa mesin ONNX Nina"
         )
         AlertDialog.Builder(this)
             .setTitle("Suara Nina v3")
@@ -332,6 +333,39 @@ class MainActivity : Activity() {
                             ninaModelStore.delete()
                             showNinaVoiceSettings()
                         }.show()
+                    3 -> {
+                        if (!ninaModelStore.status().ready) {
+                            AlertDialog.Builder(this).setMessage("Pasang model .onnx dan konfigurasi .json terlebih dahulu.")
+                                .setPositiveButton("OK", null).show()
+                        } else {
+                            val progress = AlertDialog.Builder(this)
+                                .setTitle("Memeriksa Nina")
+                                .setMessage("Memuat graf ONNX dan memeriksa input/output model…")
+                                .setCancelable(false)
+                                .create()
+                            progress.show()
+                            Thread({
+                                val result = ninaModelStore.verifyRuntime()
+                                runOnUiThread {
+                                    progress.dismiss()
+                                    val details = buildString {
+                                        append(result.message)
+                                        if (result.inputNames.isNotEmpty()) {
+                                            append("\\n\\nInput: ")
+                                            append(result.inputNames.joinToString())
+                                            append("\\nOutput: ")
+                                            append(result.outputNames.joinToString())
+                                        }
+                                    }
+                                    AlertDialog.Builder(this)
+                                        .setTitle(if (result.success) "Mesin ONNX siap" else "Pemeriksaan gagal")
+                                        .setMessage(details)
+                                        .setPositiveButton("OK", null)
+                                        .show()
+                                }
+                            }, "nina-onnx-verify").start()
+                        }
+                    }
                 }
             }
             .setNegativeButton("Tutup", null)
