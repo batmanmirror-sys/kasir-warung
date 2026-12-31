@@ -657,21 +657,6 @@ class PetOverlayService : Service() {
 
     private fun showAppPicker() {
         if (appPickerView != null) { closeAppPicker(); return }
-        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val apps = try {
-            packageManager.queryIntentActivities(launcher, 0)
-                .mapNotNull { resolve ->
-                    val info = resolve.activityInfo?.applicationInfo ?: return@mapNotNull null
-                    if (info.packageName == packageName || AppSafetyPolicy.isFinancialOrSensitivePackage(info.packageName)) return@mapNotNull null
-                    val launchIntent = packageManager.getLaunchIntentForPackage(info.packageName)
-                        ?: return@mapNotNull null
-                    Triple(info, resolve.loadLabel(packageManager).toString(), launchIntent)
-                }
-                .distinctBy { it.first.packageName }
-                .sortedWith(compareByDescending<Triple<ApplicationInfo, String, Intent>> {
-                    it.first.category == ApplicationInfo.CATEGORY_GAME
-                }.thenBy { it.second.lowercase(Locale.ROOT) })
-        } catch (_: Exception) { emptyList() }
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -682,59 +667,22 @@ class PetOverlayService : Service() {
             }
         }
         root.addView(TextView(this).apply {
-            text = "Mau main apa hari ini? ♡"
+            text = "Pilih aplikasi"
             textSize = 18f; setTextColor(0xFF6C3150.toInt())
             setPadding(dp(4), dp(2), dp(4), dp(4))
         })
         root.addView(TextView(this).apply {
-            text = "Pilih game atau aplikasi yang ingin dibuka."
+            text = "Daftar sedang dimuat…"
             textSize = 12f; setTextColor(0xFF776875.toInt())
             setPadding(dp(4), 0, dp(4), dp(8))
         })
         val scroll = ScrollView(this)
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        if (apps.isEmpty()) {
-            list.addView(TextView(this).apply {
-                text = "Belum ada aplikasi yang bisa ditampilkan."
-                textSize = 13f; setTextColor(0xFF665A67.toInt())
-                setPadding(dp(8), dp(14), dp(8), dp(14))
-            })
-        } else {
-            apps.forEach { (info, label, launchIntent) ->
-                val row = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(8), dp(8), dp(8), dp(8))
-                    isClickable = true; isFocusable = true
-                    background = android.util.TypedValue().let {
-                        val out = android.util.TypedValue()
-                        theme.resolveAttribute(android.R.attr.selectableItemBackground, out, true)
-                        getDrawable(out.resourceId)
-                    }
-                    setOnClickListener {
-                        closeAppPicker()
-                        try {
-                            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            startActivity(launchIntent)
-                            dispatchResponse(PetResponses.appLaunched(label))
-                        } catch (_: Exception) {
-                            dispatchResponse(PetResponses.appLaunchFailed(label))
-                        }
-                    }
-                }
-                val icon = ImageView(this).apply {
-                    setImageDrawable(try { packageManager.getApplicationIcon(info) } catch (_: Exception) { null })
-                    layoutParams = LinearLayout.LayoutParams(dp(38), dp(38))
-                }
-                row.addView(icon)
-                row.addView(TextView(this).apply {
-                    text = label + if (info.category == ApplicationInfo.CATEGORY_GAME) "  ·  Game" else ""
-                    textSize = 14f; setTextColor(0xFF382638.toInt())
-                    setPadding(dp(12), 0, dp(4), 0)
-                }, LinearLayout.LayoutParams(0, -2, 1f))
-                list.addView(row)
-            }
-        }
+        list.addView(TextView(this).apply {
+            text = "Memuat aplikasi…"
+            textSize = 13f; setTextColor(0xFF665A67.toInt())
+            setPadding(dp(8), dp(14), dp(8), dp(14))
+        })
         scroll.addView(list)
         root.addView(scroll, LinearLayout.LayoutParams(-1, dp(270)))
         root.addView(TextView(this).apply {
@@ -743,6 +691,7 @@ class PetOverlayService : Service() {
             setTextColor(0xFFC04478.toInt()); setPadding(dp(8), dp(10), dp(8), dp(4))
             setOnClickListener { closeAppPicker() }
         })
+
         val metrics = resources.displayMetrics
         val panelParams = WindowManager.LayoutParams(
             minOf(dp(300), metrics.widthPixels - dp(32)), WindowManager.LayoutParams.WRAP_CONTENT,
@@ -760,11 +709,91 @@ class PetOverlayService : Service() {
         try {
             windowManager.addView(root, panelParams)
             appPickerView = root
-            // Opening the app list must not touch the avatar renderer while it is animating.
-        } catch (_: Exception) {
+        } catch (error: Exception) {
             appPickerView = null
+            Log.e(TAG, "Unable to show app picker overlay.", error)
             showBubble("Panel aplikasi belum bisa dibuka.")
+            return
         }
+
+        // Package queries, labels and icon decoding can be slow. Keep all of them
+        // off the main thread so the pet renderer and touch handling stay responsive.
+        data class PreparedApp(
+            val info: ApplicationInfo,
+            val label: String,
+            val launchIntent: Intent,
+            val icon: android.graphics.drawable.Drawable?
+        )
+        Thread({
+            val prepared = try {
+                val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                packageManager.queryIntentActivities(launcher, 0)
+                    .mapNotNull { resolve ->
+                        val info = resolve.activityInfo?.applicationInfo ?: return@mapNotNull null
+                        if (info.packageName == packageName ||
+                            AppSafetyPolicy.isFinancialOrSensitivePackage(info.packageName)) return@mapNotNull null
+                        val launchIntent = packageManager.getLaunchIntentForPackage(info.packageName)
+                            ?: return@mapNotNull null
+                        val label = resolve.loadLabel(packageManager).toString()
+                        val icon = runCatching { packageManager.getApplicationIcon(info) }.getOrNull()
+                        PreparedApp(info, label, launchIntent, icon)
+                    }
+                    .distinctBy { it.info.packageName }
+                    .sortedWith(compareByDescending<PreparedApp> {
+                        it.info.category == ApplicationInfo.CATEGORY_GAME
+                    }.thenBy { it.label.lowercase(Locale.ROOT) })
+            } catch (error: Exception) {
+                Log.e(TAG, "Unable to load app picker entries.", error)
+                emptyList()
+            }
+
+            Handler(Looper.getMainLooper()).post {
+                if (appPickerView !== root || !root.isAttachedToWindow) return@post
+                list.removeAllViews()
+                if (prepared.isEmpty()) {
+                    list.addView(TextView(this).apply {
+                        text = "Belum ada aplikasi yang bisa ditampilkan."
+                        textSize = 13f; setTextColor(0xFF665A67.toInt())
+                        setPadding(dp(8), dp(14), dp(8), dp(14))
+                    })
+                } else {
+                    prepared.forEach { app ->
+                        val row = LinearLayout(this).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            gravity = Gravity.CENTER_VERTICAL
+                            setPadding(dp(8), dp(8), dp(8), dp(8))
+                            isClickable = true; isFocusable = true
+                            background = android.util.TypedValue().let {
+                                val out = android.util.TypedValue()
+                                theme.resolveAttribute(android.R.attr.selectableItemBackground, out, true)
+                                getDrawable(out.resourceId)
+                            }
+                            setOnClickListener {
+                                closeAppPicker()
+                                try {
+                                    app.launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    startActivity(app.launchIntent)
+                                    dispatchResponse(PetResponses.appLaunched(app.label))
+                                } catch (_: Exception) {
+                                    dispatchResponse(PetResponses.appLaunchFailed(app.label))
+                                }
+                            }
+                        }
+                        val icon = ImageView(this).apply {
+                            setImageDrawable(app.icon)
+                            layoutParams = LinearLayout.LayoutParams(dp(38), dp(38))
+                        }
+                        row.addView(icon)
+                        row.addView(TextView(this).apply {
+                            text = app.label + if (app.info.category == ApplicationInfo.CATEGORY_GAME) "  ·  Game" else ""
+                            textSize = 14f; setTextColor(0xFF382638.toInt())
+                            setPadding(dp(12), 0, dp(4), 0)
+                        }, LinearLayout.LayoutParams(0, -2, 1f))
+                        list.addView(row)
+                    }
+                }
+            }
+        }, "ChibiAppPickerLoader").start()
     }
 
     private fun closeAppPicker() {
