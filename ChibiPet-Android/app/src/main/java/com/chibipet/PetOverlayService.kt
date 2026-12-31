@@ -241,8 +241,7 @@ class PetOverlayService : Service() {
             openVoiceAssistant()
         } else {
             lastTapAt = now
-            character?.playReaction(ChibiCharacterView.Expression.HAPPY)
-            showBubble("Mau main apa hari ini? ♡")
+            dispatchResponse(PetResponses.appPicker())
             character?.postDelayed({
                 if (lastTapAt == now) {
                     lastTapAt = 0L
@@ -313,10 +312,9 @@ class PetOverlayService : Service() {
                         try {
                             launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             startActivity(launchIntent)
-                            character?.playReaction(ChibiCharacterView.Expression.HAPPY)
-                            showBubble("Yeay, kita buka $label! ♡")
+                            dispatchResponse(PetResponses.appLaunched(label))
                         } catch (_: Exception) {
-                            showBubble("Aku belum bisa membuka $label.")
+                            dispatchResponse(PetResponses.appLaunchFailed(label))
                         }
                     }
                 }
@@ -383,36 +381,38 @@ class PetOverlayService : Service() {
         }
     }
 
-    private fun react() {
-        val messages = listOf(
-            "Hehe, kamu menyentuhku!",
-            "Ada yang bisa kubantu, Kak?",
-            "Aku di sini menemanimu, Kak! ♡",
-            "Yeay, kamu datang lagi!"
-        )
-        val message = messages.random()
-        character?.playReaction(ChibiCharacterView.Expression.HAPPY)
-        showBubble(message)
-        speakReaction(message)
-    }
+    private var responseSequence = 0
 
-    private fun speakReaction(message: String) {
-        if (!speechReady) return
-        character?.setExpression(ChibiCharacterView.Expression.TALKING)
+    /** Applies speech, facial expression, and reaction as one response transaction. */
+    private fun dispatchResponse(response: PetResponse) {
+        val pet = character
+        pet?.playReaction(response.expression)
+        showBubble(response.speech)
+        if (!speechReady || response.speech.isBlank()) return
+
+        val sequence = ++responseSequence
+        val utteranceId = "chibi_response_$sequence"
         speechOutput?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {
-                character?.post { character?.setExpression(ChibiCharacterView.Expression.TALKING) }
+                pet?.post {
+                    if (sequence == responseSequence) pet.setExpression(ChibiCharacterView.Expression.TALKING)
+                }
             }
             override fun onDone(utteranceId: String?) {
-                character?.post { character?.setExpression(ChibiCharacterView.Expression.HAPPY) }
+                pet?.post {
+                    if (sequence == responseSequence) pet.setExpression(response.restingExpression)
+                }
             }
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) {
-                character?.post { character?.setExpression(ChibiCharacterView.Expression.IDLE) }
+                pet?.post {
+                    if (sequence == responseSequence) pet.setExpression(response.restingExpression)
+                }
             }
         })
-        speechOutput?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "chibi_overlay_reaction")
+        speechOutput?.speak(response.speech, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
     }
+
     override fun onDestroy() {
         stopDance(); closeAppPicker(); bubble?.removeCallbacks(hideBubble)
         speechOutput?.stop()
