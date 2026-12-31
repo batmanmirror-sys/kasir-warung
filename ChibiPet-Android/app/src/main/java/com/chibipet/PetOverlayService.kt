@@ -74,12 +74,26 @@ class PetOverlayService : Service() {
                     else -> Pair(l,b-(d-2f*w-h))
                 }
             } else {
-                val cx=(minX+maxX)/2f; val cy=(minY+maxY)/2f
-                Pair(cx+kotlin.math.sin(t*.37f)*((maxX-minX)/2f),
-                    cy+kotlin.math.sin(t*.61f)*((maxY-minY)/2f))
+                // "wander" is a deliberate left-right patrol, not a slow sine drift.
+                // A triangle wave gives constant horizontal speed and a clear turnaround.
+                val left = minX.toFloat()
+                val right = maxX.toFloat()
+                val width = (right - left).coerceAtLeast(1f)
+                val travel = (t * dp(82).toFloat()) % (2f * width)
+                val movingRight = travel <= width
+                val x = if (movingRight) left + travel else right - (travel - width)
+                val centerY = ((minY + maxY) / 2f).toFloat()
+                Pair(x, centerY + kotlin.math.sin(t * .55f) * dp(9))
             }
             params.x=point.first.toInt().coerceIn(minX,maxX)
             params.y=point.second.toInt().coerceIn(minY,maxY)
+            // Flip only the character, never the speech bubble or overlay container.
+            if (motionMode == "wander") {
+                val width = (maxX - minX).coerceAtLeast(1).toFloat()
+                val travel = (t * dp(82).toFloat()) % (2f * width)
+                val movingRight = travel <= width
+                (character as? View ?: avatar3d)?.scaleX = if (movingRight) 1f else -1f
+            }
             try { windowManager.updateViewLayout(root,params) } catch (_:Exception) { return }
             motionHandler.postDelayed(this,40L)
         }
