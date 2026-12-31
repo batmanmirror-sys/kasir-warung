@@ -184,7 +184,12 @@ class PetOverlayService : Service() {
                     Log.i(TAG, "TTS ready; language=" + tts.voice?.locale)
                     pendingSpeechText?.let { pending ->
                         pendingSpeechText = null
-                        speak(pending)
+                        speechOutput?.speak(
+                            pending,
+                            TextToSpeech.QUEUE_FLUSH,
+                            null,
+                            "chibi_pending_${android.os.SystemClock.uptimeMillis()}"
+                        )
                     }
                 } else {
                     Log.w(TAG, "No usable TTS language installed on this device.")
