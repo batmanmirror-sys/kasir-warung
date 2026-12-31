@@ -39,7 +39,11 @@ object AvatarModelCatalog {
         File(File(context.filesDir, "avatar-models"), model.fileName)
 
     /** Blocking operation: call from a worker thread, then load the returned file on main. */
-    fun obtain(context: Context, model: Model): File {
+    fun obtain(
+        context: Context,
+        model: Model,
+        onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> }
+    ): File {
         val target = cachedFile(context, model)
         if (isValidVrm(target)) return target
         target.parentFile?.mkdirs()
@@ -56,8 +60,19 @@ object AvatarModelCatalog {
             check(connection.responseCode == HttpURLConnection.HTTP_OK) {
                 "Server model mengembalikan HTTP ${connection.responseCode}"
             }
+            val totalBytes = connection.contentLengthLong
+            var downloadedBytes = 0L
             connection.inputStream.use { input ->
-                FileOutputStream(temporary).use { output -> input.copyTo(output) }
+                FileOutputStream(temporary).use { output ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                        downloadedBytes += count
+                        onProgress(downloadedBytes, totalBytes)
+                    }
+                }
             }
             check(isValidVrm(temporary)) { "File unduhan bukan VRM/GLB yang valid." }
             if (target.exists()) target.delete()
