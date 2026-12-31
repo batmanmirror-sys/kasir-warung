@@ -651,7 +651,7 @@ class PetOverlayService : Service() {
         // double-tap window, and do not speak/show a character response here.
         responseSequence++
         pendingSpeechText = null
-        speechOutput?.stop()
+        // Keep the tap path independent from TTS and the 3D renderer.
         showAppPicker()
     }
 
@@ -760,7 +760,7 @@ class PetOverlayService : Service() {
         try {
             windowManager.addView(root, panelParams)
             appPickerView = root
-            reactHappy()
+            // Opening the app list must not touch the avatar renderer while it is animating.
         } catch (_: Exception) {
             appPickerView = null
             showBubble("Panel aplikasi belum bisa dibuka.")
