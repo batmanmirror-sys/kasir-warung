@@ -1,50 +1,57 @@
-# Temporary 3D Character Evaluation — Female Anime
+# Temporary VRM Avatar Integration — Akane + Nilla
 
-Status: **Akane selected for the first visual/rendering prototype. Not yet integrated into the APK.** This is a temporary test avatar, not a replacement for the final Shiranui target.
+Status: **Both temporary characters are now registered in the app and the first native VRM overlay integration has been committed. Build and real-device visual validation are still pending.** Do not call this release-ready until CI and OPPO CPH2477 checks pass.
 
-## Selected candidate: Akane (Mint GG)
+## Temporary character roster
 
-- Official source and download page: https://mint.gg/ai-3d-character-generator
-- Direct VRM 1.0 download currently linked by the source page: https://mint.gg/paper-files/dec505/akane-vrm1.vrm
-- Visual identity: anime fox girl, copper hair, fluffy fox tail.
-- Published model data: 54 humanoid bones, blink controls, five mouth shapes, five emotions, spring bones and MToon shading.
-- Published size: approximately 2.5 MB; 51,857 triangles.
-- The source page states that the model may be edited, shared and used commercially without credit, with exclusions for very violent, sexual, hateful, political and religious use. Preserve the source/terms with the asset and re-check the embedded VRM license metadata after obtaining the file.
+### Akane
+- Mint VRM 1.0 download: https://mint.gg/paper-files/dec505/akane-vrm1.vrm
+- Visual: anime fox girl with copper hair and fluffy tail.
+- Published model data: 54 humanoid bones, blinking, five mouth shapes, five emotions, spring bones and MToon.
+- Published size: 2.5 MB; 51,857 triangles.
 
-Source details: https://mint.gg/ai-3d-character-generator
+### Nilla
+- Mint VRM 1.0 download: https://mint.gg/paper-files/dec505/nilla-vrm1.vrm
+- Visual: anime cat girl with cream-colored hair and a large hoodie.
+- Published model data: 54 humanoid bones, blinking, five mouth shapes, five emotions, spring bones and MToon.
+- Published size: 2.3 MB; 44,271 triangles.
 
-## Visual acceptance gate — no repeat of the old generic placeholder
+Source and terms: https://mint.gg/ai-3d-character-generator
 
-The floating avatar must be rendered from the actual selected 3D model asset. It must not silently fall back to the old procedural Canvas drawing, a flat icon, a recolored generic body, or a low-detail toy-like placeholder.
+Mint states that these avatars may be edited, shared and used commercially without credit, with exclusions for very violent, sexual, hateful, political and religious use. Preserve the source and terms with the downloaded files. Verify embedded VRM metadata when the actual file is inspected.
 
-Before calling the avatar integrated, verify all of the following:
-1. The actual Akane model is visible in the app at phone scale, with its anime face, copper hair, fox ears/tail and clothing intact.
-2. The model rotates/poses as a 3D character; it is not a static 2D drawing.
-3. Blink, all available facial expressions, and five vowel mouth shapes can be triggered.
-4. Hair/tail spring motion is present or a documented equivalent is implemented.
-5. The same model and renderer are used by both the character gallery and floating overlay.
-6. A screenshot/video from the real OPPO CPH2477 (Android 12) confirms the appearance. CI compilation alone is not visual QA.
+## Implemented in the Chibi Pet branch
 
-If the model cannot load, show an explicit loading/error state during development; do not show the old Canvas placeholder as though it were Akane.
+- Added persistent Akane and Nilla character profiles alongside Shiranui.
+- New installations select Akane by default. Existing installations add both temporary avatars; if the old Shiranui Canvas placeholder was active, migration selects Akane as the temporary companion.
+- Gallery entries for Akane/Nilla are clearly marked as 3D VRM and do not draw the old Canvas character as their preview.
+- Added first-run model downloads from the Mint public URLs into app-private storage, with a GLB/VRM container magic and file-size check; subsequent launches use the cached files.
+- Added AIAvatar corelib 0.1.6 as the native Filament VRM renderer. The upstream SDK documents VRM 0.x/1.0 loading, MToon, spring bones, expression controls and classic Android SurfaceView support.
+- The floating overlay now creates a transparent AvatarSurfaceView for Akane/Nilla. It does not substitute the old Canvas drawing if download or model loading fails.
+- TTS response events are connected to the VRM expression controls at a basic level; the mouth currently uses a simple open-mouth state during speech, not phoneme-accurate lip sync.
+- Switching between Akane and Nilla reuses the renderer surface and loads the selected model. Stale downloads are ignored so a slower previous download cannot replace the newly selected character.
+- The Android build configuration was raised to AGP 8.13.2 / Kotlin 2.4.0 / compileSdk 37 and minSdk 29 to consume the published renderer. The user's Android 12 device is above that minimum.
 
-## Android implementation constraints
+## Important limitations — not yet verified
 
-The current app is native Kotlin Android. Its existing ChibiCharacterView is a procedural Canvas placeholder. The app currently has no 3D rendering dependency and no bundled VRM/GLB asset.
+1. **No successful build has been recorded for these commits yet.** The new GitHub Actions workflow is present, but no workflow run result is available in the current check.
+2. The direct Mint download URLs have not been successfully downloaded and inspected in the development environment. The app will attempt the download at runtime; verify the URLs and response on the actual device.
+3. Transparent SurfaceView composition inside an Android application overlay has not been visually verified. Confirm the model appears without an opaque rectangle and that the speech bubble remains above it.
+4. Akane/Nilla expression names and VRM metadata are based on the published source description. Inspect actual model metadata and test blink, happy/sad/surprised and mouth shapes.
+5. The Mint model descriptions list rig, expressions and spring bones; they do not promise a complete dance animation library. Until a compatible VRMA clip is added, the current music reaction is only a gentle view sway, not a full-body choreographed dance.
+6. TTS is not yet connected to syllable/viseme timing. The current open-mouth expression is a basic first pass.
+7. No APK has been installed on OPPO CPH2477 / Android 12 and no screenshot/video confirms the final floating appearance. CI success alone will not count as visual acceptance.
 
-Google Filament is a possible Android glTF renderer, but **Filament's glTF loader is not by itself a complete VRM runtime**. VRM-specific metadata and behaviors (humanoid mapping, MToon, expressions, look-at, spring bones and license metadata) need a compatible VRM loader or a deliberate conversion/import layer. Do not assume that renaming VRM to GLB preserves these behaviors.
+## Rendering SDK reference
 
-Implementation sequence:
-1. Obtain Akane VRM 1.0 and inspect its actual embedded metadata, humanoid mapping, morph targets, spring-bone configuration, textures and license.
-2. Choose and test a VRM-capable Android rendering path on a standalone prototype before wiring it into the overlay. If using Filament, explicitly implement/validate the VRM-to-renderer bridge and MToon-equivalent materials.
-3. Add a shared renderer interface so the gallery and overlay display the same model and animation state.
-4. Wire the existing PetResponse/response synchronization to expression, viseme and animation controls.
-5. Profile memory, frame pacing, heat and battery on OPPO CPH2477 / Android 12.
-6. Only then replace the Canvas placeholder in the actual floating overlay.
+AIAvatar-SDK / corelib 0.1.6:
+- Repository: https://github.com/hufeiya/AIAvatar-SDK
+- License: Apache-2.0.
+- Published Android API: https://github.com/hufeiya/AIAvatar-SDK#快速开始
+- SDK supports VRM 0.x/1.0, Filament MToon, spring bones and expressions. Its current build requires minSdk 29, compileSdk 37, AGP 8.13+, and Kotlin 2.4+.
 
-## Relationship to final Shiranui
+This is a renderer dependency only. Chibi Pet keeps its own character roster, local memories, voice settings, response/action safety rules and overlay interaction. Do not replace Chibi Pet's companion architecture with the SDK's bundled AI/chat stack.
 
-Akane is only a temporary female anime model used to prove that the real 3D pipeline works. The final character remains Shiranui based on the original Onmyoji Arena design. Akane's appearance must not be recolored or relabeled as Shiranui. The final Shiranui asset must independently pass the visual identity gate in SHIRANUI_ANIMATION_SPEC.md and use legally usable source assets.
+## Final Shiranui remains the goal
 
-## Previous candidate
-
-Vita (VRoid Project sample) remains an alternative if Akane's rendering or license inspection fails. Vita's exact blendshapes, spring bones, animation clips and embedded license were not verified, so it is not currently selected.
+Akane and Nilla are temporary companions to make the screen less empty while the production character is being prepared. They are not Shiranui and must never be relabeled or recolored as Shiranui. The final Shiranui asset must independently pass the visual identity gate in SHIRANUI_ANIMATION_SPEC.md and use legally usable source assets.
