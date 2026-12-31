@@ -40,6 +40,7 @@ class PetOverlayService : Service() {
 
     private lateinit var windowManager: WindowManager
     private lateinit var characters: CharacterRepository
+    private lateinit var characterMemories: CharacterMemoryRepository
     private var petView: View? = null
     private var bubble: TextView? = null
     private var mediaTitleView: TextView? = null
@@ -126,6 +127,7 @@ class PetOverlayService : Service() {
     private var builtInAnimationCount = 0
     private var wasPlaying = false
     private var speechOutput: TextToSpeech? = null
+    private var lastTouchResponseAt = 0L
     private var speechReady = false
     private var pendingSpeechText: String? = null
     private lateinit var params: WindowManager.LayoutParams
@@ -167,7 +169,9 @@ class PetOverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        characters = CharacterRepository(this); startAsForeground()
+        characters = CharacterRepository(this)
+        characterMemories = CharacterMemoryRepository(this)
+        startAsForeground()
         speechOutput = TextToSpeech(this) { status ->
             speechReady = status == TextToSpeech.SUCCESS
             if (speechReady) {
@@ -409,6 +413,8 @@ class PetOverlayService : Service() {
                             .putInt(KEY_POSITION_X, params.x)
                             .putInt(KEY_POSITION_Y, params.y)
                             .apply()
+                    } else {
+                        handlePetTouch()
                     }
                     if (motionMode != "stay") restartMotion()
                     true
@@ -630,8 +636,15 @@ class PetOverlayService : Service() {
             ChibiCharacterView.Expression.TALKING -> "aa"
             ChibiCharacterView.Expression.IDLE -> "relaxed"
         }
-        controller.clearAllExpressions()
-        controller.setExpression(name, 1f)
+        runCatching {
+            val available = controller.getAvailableExpressions()
+            if (name in available) {
+                controller.clearAllExpressions()
+                controller.setExpression(name, 1f)
+            } else {
+                Log.d(TAG, "VRM expression '$name' is not available on the active model.")
+            }
+        }.onFailure { Log.w(TAG, "Unable to apply VRM expression '$name'.", it) }
     }
 
     private fun reactHappy() {
@@ -690,6 +703,16 @@ class PetOverlayService : Service() {
         } catch (_: Exception) {
             showBubble("Buka Chibi Pet untuk mulai bicara denganku ya.")
         }
+    }
+
+    private fun handlePetTouch() {
+        val now = android.os.SystemClock.uptimeMillis()
+        // Avoid flooding speech and memory when the overlay receives accidental rapid taps.
+        if (now - lastTouchResponseAt < 900L) return
+        lastTouchResponseAt = now
+        val active = characters.active()
+        characterMemories.remember(active.id, "touch", "Pemilik menyentuh karakter.")
+        dispatchResponse(PetResponses.touch(active))
     }
 
     private var responseSequence = 0
