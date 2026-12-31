@@ -98,11 +98,11 @@ class MainActivity : Activity() {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
         }
         val mediaPermission = Button(this).apply {
-            text = "Aktifkan akses status musik"
+            text = "Aktifkan akses status media"
             setOnClickListener { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
         }
         val mediaTitleSettings = Button(this).apply {
-            text = "♫ Aplikasi untuk info judul musik"
+            text = "♫ Aplikasi untuk info judul media"
             setOnClickListener { showMediaTitleSettings() }
         }
         val start = Button(this).apply {
@@ -271,8 +271,8 @@ class MainActivity : Activity() {
         val labels = apps.map { it.loadLabel(packageManager).toString() }.toTypedArray()
         val selected = apps.map { it.activityInfo.packageName in allowed }.toBooleanArray()
         AlertDialog.Builder(this)
-            .setTitle("Info judul musik")
-            .setMessage("Pilih aplikasi yang boleh menampilkan judul di bawah karakter. Contohnya YouTube ReVanced.")
+            .setTitle("Info judul media")
+            .setMessage("Pilih aplikasi musik atau video yang boleh menampilkan judul yang sedang diputar di bawah karakter. Contohnya YouTube ReVanced.")
             .setMultiChoiceItems(labels, selected) { _, which, checked ->
                 val pkg = apps[which].activityInfo.packageName
                 if (checked) allowed.add(pkg) else allowed.remove(pkg)
