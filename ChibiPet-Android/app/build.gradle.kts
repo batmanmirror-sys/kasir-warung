@@ -4,7 +4,7 @@ plugins {
 }
 android {
     namespace = "com.chibipet"
-    compileSdk = 37
+    compileSdk = 35
     defaultConfig {
         applicationId = "com.chibipet"
         minSdk = 29
