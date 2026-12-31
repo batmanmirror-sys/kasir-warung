@@ -308,7 +308,7 @@ class MainActivity : Activity() {
     private fun showNinaVoiceSettings() {
         val status = ninaModelStore.status()
         val message = when {
-            status.ready -> "Model Nina dan file konfigurasi sudah tersimpan di penyimpanan internal Chibi Pet. Mesin suara Nina belum diaktifkan sampai runtime inferensinya selesai diintegrasikan."
+            status.ready -> "Model Nina dan file konfigurasi sudah tersimpan di penyimpanan internal Chibi Pet. Graf ONNX sudah dapat diperiksa, tetapi Nina belum berbicara sampai frontend fonem eSpeak NG dan pemutar audionya terhubung."
             status.modelInstalled -> "File model ONNX sudah dipasang, tetapi file konfigurasi JSON belum ada."
             status.configInstalled -> "File konfigurasi JSON sudah dipasang, tetapi model ONNX belum ada."
             else -> "Pasang dua file resmi Nina v3 secara terpisah. Pilih file .onnx dan file .json dari folder unduhan. Keduanya akan disalin ke penyimpanan internal aplikasi."
@@ -351,9 +351,9 @@ class MainActivity : Activity() {
                                     val details = buildString {
                                         append(result.message)
                                         if (result.inputNames.isNotEmpty()) {
-                                            append("\\n\\nInput: ")
+                                            append("\n\nInput: ")
                                             append(result.inputNames.joinToString())
-                                            append("\\nOutput: ")
+                                            append("\nOutput: ")
                                             append(result.outputNames.joinToString())
                                         }
                                     }
@@ -398,7 +398,7 @@ class MainActivity : Activity() {
         result.onSuccess {
             val status = ninaModelStore.status()
             val detail = when {
-                status.ready -> "Kedua file Nina v3 berhasil disalin dan lolos pemeriksaan dasar. Runtime suara belum aktif; tahap integrasi inferensi masih diperlukan."
+                status.ready -> "Kedua file Nina v3 berhasil disalin dan lolos pemeriksaan dasar. Jalankan pemeriksaan mesin ONNX; frontend fonem dan sintesis audio masih dalam tahap integrasi."
                 isModel -> "File ONNX tersimpan. Selanjutnya pilih file konfigurasi .json."
                 else -> "File JSON tersimpan. Selanjutnya pilih model .onnx."
             }
