@@ -21,7 +21,8 @@ data class CharacterProfile(
     val traits: List<String> = emptyList(),
     val skinColor: Long = 0xFFFFE0CB,
     val outfitId: String = "default",
-    val accessoryIds: List<String> = emptyList()
+    val accessoryIds: List<String> = emptyList(),
+    val avatarModelId: String? = null
 ) {
     fun toJson() = JSONObject().apply {
         put("id", id); put("name", name); put("personality", personality)
@@ -32,6 +33,7 @@ data class CharacterProfile(
         put("originType", originType); put("traits", JSONArray(traits))
         put("skinColor", skinColor); put("outfitId", outfitId)
         put("accessoryIds", JSONArray(accessoryIds))
+        if (avatarModelId != null) put("avatarModelId", avatarModelId)
     }
 
     companion object {
@@ -56,7 +58,8 @@ data class CharacterProfile(
             traits=readStrings(json, "traits"),
             skinColor=json.optLong("skinColor", 0xFFFFE0CB),
             outfitId=json.optString("outfitId", "default"),
-            accessoryIds=readStrings(json, "accessoryIds")
+            accessoryIds=readStrings(json, "accessoryIds"),
+            avatarModelId=json.optString("avatarModelId").takeIf { it.isNotBlank() && it != "null" }
         )
         fun shiranui() = CharacterProfile(
             id=UUID.randomUUID().toString(), name="Shiranui",
@@ -67,6 +70,32 @@ data class CharacterProfile(
             originType="onmyoji_shiranui", traits=listOf("penari", "api", "anggun"),
             skinColor=0xFFFFE0D0, outfitId="shiranui_kimono",
             accessoryIds=listOf("gold_hairpin", "ribbon")
+        )
+
+
+        /** Temporary original VRM avatars used to validate the real 3D pipeline. */
+        fun akane() = CharacterProfile(
+            id=UUID.nameUUIDFromBytes("chibi-pet-temp-akane-v1".toByteArray()).toString(),
+            name="Akane",
+            personality="Ceria, hangat, sedikit usil, dan penuh rasa ingin tahu. Gadis rubah yang suka menemani.",
+            voiceId="akane", lifeStage="adult", generation=0,
+            parentIds=emptyList(), relationship=10, memorySummary="",
+            hairColor=0xFFB85D38, outfitColor=0xFF8F3346, accentColor=0xFFFFC66D,
+            originType="temporary_vrm", traits=listOf("gadis rubah", "ceria", "hangat"),
+            skinColor=0xFFFFE0D0, outfitId="mint_akane_vrm",
+            accessoryIds=listOf("fox_ears", "fox_tail"), avatarModelId="akane"
+        )
+
+        fun nilla() = CharacterProfile(
+            id=UUID.nameUUIDFromBytes("chibi-pet-temp-nilla-v1".toByteArray()).toString(),
+            name="Nilla",
+            personality="Lembut, manis, pemalu, dan suka memperhatikan hal-hal kecil. Gadis kucing yang setia menemani.",
+            voiceId="nilla", lifeStage="adult", generation=0,
+            parentIds=emptyList(), relationship=10, memorySummary="",
+            hairColor=0xFFE9D6B9, outfitColor=0xFFB7A5D0, accentColor=0xFFF4C9D9,
+            originType="temporary_vrm", traits=listOf("gadis kucing", "lembut", "manis"),
+            skinColor=0xFFFFE5D7, outfitId="mint_nilla_vrm",
+            accessoryIds=listOf("cat_ears"), avatarModelId="nilla"
         )
 
         fun starter(name:String="Chibi", generation:Int=0, parents:List<String> = emptyList()) =
