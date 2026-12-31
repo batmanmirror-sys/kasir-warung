@@ -241,8 +241,13 @@ class PetOverlayService : Service() {
         val showTitle = playing && !title.isNullOrBlank() && sourcePackage != null && sourcePackage in allowedPackages
         mediaTitleView?.apply {
             if (showTitle) {
-                text = title.orEmpty()
+                // Repeat even short titles so Android's marquee has content wider
+                // than the fixed label and keeps moving instead of staying still.
+                val cleanTitle = title.orEmpty().trim()
+                text = "$cleanTitle   •   $cleanTitle   •   "
                 visibility = View.VISIBLE
+                isSelected = false
+                post { if (visibility == View.VISIBLE) isSelected = true }
             } else {
                 // Clear stale metadata and fully remove the ticker from layout when idle.
                 text = ""
