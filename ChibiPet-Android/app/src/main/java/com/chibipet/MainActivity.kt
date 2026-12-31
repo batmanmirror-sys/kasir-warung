@@ -27,6 +27,7 @@ import java.util.Locale
 class MainActivity : Activity() {
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private lateinit var characters: CharacterRepository
+    private lateinit var characterMemories: CharacterMemoryRepository
     private lateinit var characterGallery: LinearLayout
     private var speechOutput: TextToSpeech? = null
     private var speechReady = false
@@ -37,6 +38,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         characters = CharacterRepository(this)
+        characterMemories = CharacterMemoryRepository(this)
         speechOutput = TextToSpeech(this) { status ->
             speechReady = status == TextToSpeech.SUCCESS
             if (speechReady) {
@@ -77,6 +79,7 @@ class MainActivity : Activity() {
             setPadding(dp(4), dp(4), dp(4), dp(12))
         }
         val newCharacter = Button(this).apply { text = "＋ Tambah karakter"; setOnClickListener { showCreateCharacterDialog() } }
+        val memories = Button(this).apply { text = "📖 Memori karakter"; setOnClickListener { showCharacterMemory() } }
         val breed = Button(this).apply { text = "Breeding / Buat keturunan"; setOnClickListener { choosePartner(false) } }
         val jogress = Button(this).apply { text = "Jogress / Gabungkan karakter"; setOnClickListener { choosePartner(true) } }
         val customize = Button(this).apply { text = "Kostumisasi warna"; setOnClickListener { showCustomization() } }
@@ -118,7 +121,7 @@ class MainActivity : Activity() {
             text = "Akses notifikasi diperlukan Android untuk membaca sesi media. Izin sistem ini secara teknis juga memberi akses ke notifikasi, tetapi Chibi Pet tidak membaca atau menyimpan isi notifikasi. Aplikasi hanya mengambil status pemutaran dan judul media; tidak merekam audio. Data karakter saat ini disimpan lokal di perangkat."
             textSize = 13f; gravity = Gravity.CENTER; setPadding(0, dp(18), 0, 0)
         }
-        listOf(title, intro, galleryTitle, galleryHint, characterGallery, newCharacter, breed, jogress, customize, movement, voice, accessibilityPermission, permission, mediaPermission, mediaTitleSettings, start, stop, note).forEach(layout::addView)
+        listOf(title, intro, galleryTitle, galleryHint, characterGallery, newCharacter, memories, breed, jogress, customize, movement, voice, accessibilityPermission, permission, mediaPermission, mediaTitleSettings, start, stop, note).forEach(layout::addView)
         ScrollView(this).apply { addView(layout) }.also { setContentView(it) }; refreshCharacterInfo()
         if (intent.getBooleanExtra(EXTRA_START_VOICE, false)) window.decorView.post { startVoiceInput() }
     }
@@ -152,6 +155,7 @@ class MainActivity : Activity() {
                 contentDescription = "Pilih karakter ${profile.name}"
                 setOnClickListener {
                     if (characters.select(profile.id)) {
+                        characterMemories.remember(profile.id, "selection", "Dipilih sebagai karakter aktif.")
                         refreshCharacterInfo()
                         sendCharacterChanged()
                     }
@@ -210,7 +214,9 @@ class MainActivity : Activity() {
             .setView(input).setNegativeButton("Batal", null)
             .setPositiveButton("Buat") { _, _ ->
                 try {
-                    characters.create(input.text.toString()); refreshCharacterInfo(); sendCharacterChanged()
+                    val created = characters.create(input.text.toString())
+                    characterMemories.remember(created.id, "created", "Karakter dibuat dan mulai menemani.")
+                    refreshCharacterInfo(); sendCharacterChanged()
                 } catch (error: IllegalStateException) {
                     AlertDialog.Builder(this).setMessage(error.message ?: "Data karakter perlu dipulihkan terlebih dahulu.")
                         .setPositiveButton("Mengerti", null).show()
@@ -245,8 +251,15 @@ class MainActivity : Activity() {
             .setView(input).setNegativeButton("Batal", null)
             .setPositiveButton("Buat") { _, _ ->
                 try {
-                    if (isJogress) characters.jogress(first.id, second.id, input.text.toString())
+                    val created = if (isJogress) characters.jogress(first.id, second.id, input.text.toString())
                     else characters.breed(first.id, second.id, input.text.toString())
+                    characterMemories.remember(created.id, if (isJogress) "jogress" else "breeding",
+                        if (isJogress) "Terbentuk melalui Jogress dari ${first.name} dan ${second.name}."
+                        else "Dibuat sebagai keturunan dari ${first.name} dan ${second.name}; tahap awal telur.")
+                    characterMemories.remember(first.id, if (isJogress) "jogress" else "breeding",
+                        if (isJogress) "Menjadi salah satu asal Jogress ${created.name}." else "Menjadi induk dari ${created.name}.")
+                    characterMemories.remember(second.id, if (isJogress) "jogress" else "breeding",
+                        if (isJogress) "Menjadi salah satu asal Jogress ${created.name}." else "Menjadi induk dari ${created.name}.")
                     refreshCharacterInfo(); sendCharacterChanged()
                 } catch (error: Exception) {
                     AlertDialog.Builder(this).setMessage(error.message ?: "Tidak bisa membuat karakter baru.")
@@ -305,6 +318,32 @@ class MainActivity : Activity() {
             .show()
     }
 
+
+    private fun showCharacterMemory() {
+        val active = characters.active()
+        val entries = characterMemories.recent(active.id, 20)
+        val message = if (entries.isEmpty()) {
+            "Belum ada catatan untuk ${active.name}.\n\nCatatan akan muncul saat karakter dibuat, dipilih, dikustomisasi, atau terlibat dalam breeding/Jogress."
+        } else {
+            entries.joinToString("\n\n") { entry ->
+                val label = when (entry.kind) {
+                    "created" -> "Karakter dibuat"
+                    "selection" -> "Dipilih"
+                    "customization" -> "Kustomisasi"
+                    "breeding" -> "Breeding"
+                    "jogress" -> "Jogress"
+                    else -> entry.kind.replaceFirstChar { it.uppercase() }
+                }
+                "• $label\n${entry.text}"
+            }
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Memori ${active.name}")
+            .setMessage(message)
+            .setPositiveButton("Tutup", null)
+            .show()
+    }
+
     private fun showCustomization() {
         val choices = arrayOf("Warna rambut", "Warna kulit", "Warna pakaian", "Warna aksen")
         AlertDialog.Builder(this).setTitle("Kostumisasi karakter aktif")
@@ -323,6 +362,7 @@ class MainActivity : Activity() {
                             else -> current.copy(accentColor = colors[colorIndex])
                         }
                         characters.update(updated)
+                        characterMemories.remember(updated.id, "customization", "Mengubah ${choices[slot].lowercase(Locale.ROOT)} menjadi ${labels[colorIndex]}.")
                         refreshCharacterInfo(); sendCharacterChanged()
                     }.setNegativeButton("Batal", null).show()
             }.setNegativeButton("Batal", null).show()
