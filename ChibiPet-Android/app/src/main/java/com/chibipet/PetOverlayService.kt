@@ -100,10 +100,14 @@ class PetOverlayService : Service() {
         override fun run() {
             val view = avatar3d ?: return
             if (view !== blinkView || !view.isAttachedToWindow) return
-            if ("blink" in view.controller.getAvailableExpressions()) {
-                view.controller.setExpression("blink", 1f)
+            if (runCatching { "blink" in view.controller.getAvailableExpressions() }.getOrDefault(false)) {
+                runCatching { view.controller.setExpression("blink", 1f) }
+                    .onFailure { Log.w(TAG, "Blink start failed; renderer may be detaching.", it) }
                 blinkHandler.postDelayed({
-                    if (avatar3d === view) view.controller.setExpression("blink", 0f)
+                    if (avatar3d === view && view.isAttachedToWindow) {
+                        runCatching { view.controller.setExpression("blink", 0f) }
+                            .onFailure { Log.w(TAG, "Blink reset failed; renderer may be detaching.", it) }
+                    }
                 }, 130L)
             }
             blinkHandler.postDelayed(this, 3_000L + Random.nextLong(0L, 2_500L))
@@ -327,13 +331,14 @@ class PetOverlayService : Service() {
             x=savedPosition.getInt(KEY_POSITION_X,dp(12)).coerceIn(0,(metrics.widthPixels-width).coerceAtLeast(0))
             y=savedPosition.getInt(KEY_POSITION_Y,dp(110)).coerceIn(0,(metrics.heightPixels-height).coerceAtLeast(0))
         }
-        var downX=0f; var downY=0f; var startX=0; var startY=0; var moved=false
+        var downX=0f; var downY=0f; var startX=0; var startY=0; var moved=false; var downAt=0L
         val overlayTouchListener = View.OnTouchListener { _, event ->
             when(event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     motionHandler.removeCallbacks(motionRunnable)
                     downX=event.rawX; downY=event.rawY
                     startX=params.x; startY=params.y; moved=false
+                    downAt=android.os.SystemClock.uptimeMillis()
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -353,7 +358,7 @@ class PetOverlayService : Service() {
                             .putInt(KEY_POSITION_X, params.x)
                             .putInt(KEY_POSITION_Y, params.y)
                             .apply()
-                    } else handlePetTap()
+                    } else if (android.os.SystemClock.uptimeMillis() - downAt < LONG_PRESS_IGNORE_MS) handlePetTap()
                     if (motionMode != "stay") restartMotion()
                     true
                 }
@@ -545,8 +550,10 @@ class PetOverlayService : Service() {
         val modelView = avatar3d
         if (modelView != null) {
             // Do not rotate the entire 3D surface as a fake body dance.
-            if (builtInAnimationCount > 0) modelView.controller.playAnimation(0, true)
-            else showBubble("Animasi tubuh Bibi belum tersedia.")
+            if (builtInAnimationCount > 0) {
+                runCatching { modelView.controller.playAnimation(0, true) }
+                    .onFailure { Log.e(TAG, "Unable to start avatar animation.", it) }
+            } else showBubble("Animasi tubuh Bibi belum tersedia.")
             return
         }
         val pet: View = character ?: return
@@ -569,7 +576,10 @@ class PetOverlayService : Service() {
     private fun stopDance() {
         danceAnimator?.cancel()
         danceAnimator = null
-        avatar3d?.let { if (builtInAnimationCount > 0) it.controller.stopAnimation() }
+        avatar3d?.let { view ->
+            if (builtInAnimationCount > 0) runCatching { view.controller.stopAnimation() }
+                .onFailure { Log.w(TAG, "Unable to stop avatar animation cleanly.", it) }
+        }
         character?.apply { rotation = 0f; translationY = 0f }
     }
     private fun showBubble(message:String) {
@@ -817,6 +827,7 @@ class PetOverlayService : Service() {
         private const val POSITION_PREFS = "chibi_pet_overlay_position_v1"
         private const val KEY_POSITION_X = "x"
         private const val KEY_POSITION_Y = "y"
-        private const val DOUBLE_TAP_WINDOW_MS = 320L
+        private const val DOUBLE_TAP_WINDOW_MS = 220L
+        private const val LONG_PRESS_IGNORE_MS = 550L
     }
 }
