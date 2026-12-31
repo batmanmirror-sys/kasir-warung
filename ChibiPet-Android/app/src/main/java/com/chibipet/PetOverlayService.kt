@@ -28,15 +28,26 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import com.neethu.corelib.AvatarSurfaceView
+import com.neethu.corelib.AvatarState
+import java.io.File
 import java.util.Locale
 
-class PetOverlayService : Service() {
+class PetOverlayService : Service(), LifecycleOwner {
+    private val lifecycleRegistry by lazy { LifecycleRegistry(this) }
+    override val lifecycle: Lifecycle get() = lifecycleRegistry
+
     private lateinit var windowManager: WindowManager
     private lateinit var characters: CharacterRepository
     private var petView: View? = null
     private var appPickerView: View? = null
     private var bubble: TextView? = null
     private var character: ChibiCharacterView? = null
+    private var avatar3d: AvatarSurfaceView? = null
+    private var displayedAvatarModelId: String? = null
     private var danceAnimator: AnimatorSet? = null
     private var wasPlaying = false
     private var lastTitle: String? = null
@@ -50,7 +61,8 @@ class PetOverlayService : Service() {
                 MediaSessionObserverService.ACTION_MEDIA_STATE -> handleMediaState(intent)
                 ACTION_CHARACTER_CHANGED -> {
                     val active = characters.active()
-                    character?.updateProfile(active)
+                    if (active.avatarModelId != displayedAvatarModelId) recreatePet()
+                    else character?.updateProfile(active)
                     if (!wasPlaying) showBubble("Hai! Aku ${active.name} ♡")
                 }
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> ensurePetVisible()
@@ -68,6 +80,9 @@ class PetOverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
         characters = CharacterRepository(this); startAsForeground()
         speechOutput = TextToSpeech(this) { status ->
             speechReady = status == TextToSpeech.SUCCESS
@@ -163,14 +178,32 @@ class PetOverlayService : Service() {
         if (petView?.isAttachedToWindow == true) return
         if (petView != null) petView = null
         val root = FrameLayout(this)
-        val pet = ChibiCharacterView(this,characters.active()); character=pet
+        val active = characters.active()
+        val pet: View
+        if (active.avatarModelId != null) {
+            val surface = AvatarSurfaceView(this).apply {
+                setBackgroundColor(Color.TRANSPARENT)
+                holder.setFormat(PixelFormat.TRANSLUCENT)
+                setLifecycleOwner(this@PetOverlayService)
+            }
+            avatar3d = surface
+            character = null
+            displayedAvatarModelId = active.avatarModelId
+            pet = surface
+        } else {
+            val canvasPet = ChibiCharacterView(this, active)
+            character = canvasPet
+            avatar3d = null
+            displayedAvatarModelId = null
+            pet = canvasPet
+        }
         val speech = TextView(this).apply {
             text="Hai! Aku ${characters.active().name} ♡"; textSize=12f
             setTextColor(0xFF30243A.toInt()); setBackgroundColor(0xFFFCE7F3.toInt())
             setPadding(18,10,18,10); visibility=View.GONE
         }
         bubble=speech
-        root.addView(pet,FrameLayout.LayoutParams(170,190,Gravity.CENTER))
+        root.addView(pet,FrameLayout.LayoutParams(dp(170),dp(190),Gravity.CENTER))
         root.addView(speech,FrameLayout.LayoutParams(-2,-2,Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         val savedPosition = getSharedPreferences(POSITION_PREFS, Context.MODE_PRIVATE)
         val metrics = resources.displayMetrics
@@ -208,14 +241,80 @@ class PetOverlayService : Service() {
         }
         windowManager.addView(root,params)
         petView = root
-        pet.startIdleAnimation()
+
+        if (pet is ChibiCharacterView) pet.startIdleAnimation()
+        if (pet is AvatarSurfaceView) {
+            pet.post { loadTemporaryAvatar(active, pet) }
+        }
+    }
+
+    private fun loadTemporaryAvatar(profile: CharacterProfile, view: AvatarSurfaceView) {
+        val modelId = profile.avatarModelId ?: return
+        val model = AvatarModelCatalog.model(modelId) ?: run {
+            showBubble("Model 3D ${profile.name} belum tersedia.")
+            return
+        }
+        showBubble("Menyiapkan avatar 3D ${profile.name}…")
+        Thread({
+            try {
+                val file = AvatarModelCatalog.obtain(this, model)
+                view.post {
+                    if (avatar3d !== view || !view.isAttachedToWindow) return@post
+                    try {
+                        view.controller.loadModelFromFile(file.absolutePath)
+                        view.controller.setBreathEnabled(true)
+                        view.controller.setSpringBoneEnabled(true)
+                        when (val state = view.controller.state.value) {
+                            is AvatarState.Error -> showBubble("Gagal memuat ${profile.name}: ${state.message}")
+                            else -> showBubble("Hai! Aku ${profile.name} ♡")
+                        }
+                    } catch (error: Exception) {
+                        showBubble("Gagal memuat model 3D ${profile.name}.")
+                    }
+                }
+            } catch (error: Exception) {
+                view.post {
+                    if (avatar3d === view) {
+                        showBubble("Unduhan avatar ${profile.name} gagal. Periksa internet lalu pilih ulang karakternya.")
+                    }
+                }
+            }
+        }, "chibi-vrm-download").start()
+    }
+
+    private fun recreatePet() {
+        stopDance()
+        petView?.let { try { windowManager.removeView(it) } catch (_: Exception) {} }
+        petView = null
+        character = null
+        avatar3d = null
+        bubble = null
+        ensurePetVisible()
+    }
+
+    private fun setVrmExpression(expression: ChibiCharacterView.Expression) {
+        val controller = avatar3d?.controller ?: return
+        val name = when (expression) {
+            ChibiCharacterView.Expression.HAPPY -> "happy"
+            ChibiCharacterView.Expression.SURPRISED -> "surprised"
+            ChibiCharacterView.Expression.SAD -> "sad"
+            ChibiCharacterView.Expression.TALKING -> "aa"
+            ChibiCharacterView.Expression.IDLE -> "relaxed"
+        }
+        controller.clearAllExpressions()
+        controller.setExpression(name, 1f)
+    }
+
+    private fun reactHappy() {
+        if (character != null) character?.playReaction(ChibiCharacterView.Expression.HAPPY)
+        else setVrmExpression(ChibiCharacterView.Expression.HAPPY)
     }
 
     private fun dp(value:Int)=(value*resources.displayMetrics.density).toInt()
     private fun startDance() {
-        val pet=character ?: return
+        val pet: View = avatar3d ?: character ?: return
         if(danceAnimator?.isRunning==true) return
-        val sway=ObjectAnimator.ofFloat(pet,View.ROTATION,-7f,7f).apply {
+        val sway=ObjectAnimator.ofFloat(pet,View.ROTATION,-5f,5f).apply {
             duration=360; repeatCount=ObjectAnimator.INFINITE; repeatMode=ObjectAnimator.REVERSE
             interpolator=AccelerateDecelerateInterpolator()
         }
@@ -226,7 +325,8 @@ class PetOverlayService : Service() {
         danceAnimator=AnimatorSet().apply { playTogether(sway,bounce); start() }
     }
     private fun stopDance() {
-        danceAnimator?.cancel(); danceAnimator=null; character?.rotation=0f; character?.translationY=0f
+        danceAnimator?.cancel(); danceAnimator=null
+        (avatar3d ?: character)?.apply { rotation=0f; translationY=0f }
     }
     private fun showBubble(message:String) {
         bubble?.apply { text=message; visibility=View.VISIBLE; removeCallbacks(hideBubble); postDelayed(hideBubble,3200) }
@@ -242,7 +342,7 @@ class PetOverlayService : Service() {
         } else {
             lastTapAt = now
             dispatchResponse(PetResponses.appPicker())
-            character?.postDelayed({
+            petView?.postDelayed({
                 if (lastTapAt == now) {
                     lastTapAt = 0L
                     showAppPicker()
@@ -356,7 +456,7 @@ class PetOverlayService : Service() {
         try {
             windowManager.addView(root, panelParams)
             appPickerView = root
-            character?.playReaction(ChibiCharacterView.Expression.HAPPY)
+            reactHappy()
         } catch (_: Exception) {
             appPickerView = null
             showBubble("Panel aplikasi belum bisa dibuka.")
@@ -386,7 +486,7 @@ class PetOverlayService : Service() {
     /** Applies speech, facial expression, and reaction as one response transaction. */
     private fun dispatchResponse(response: PetResponse) {
         val pet = character
-        pet?.playReaction(response.expression)
+        if (pet != null) pet.playReaction(response.expression) else setVrmExpression(response.expression)
         showBubble(response.speech)
         if (!speechReady || response.speech.isBlank()) return
 
@@ -394,19 +494,33 @@ class PetOverlayService : Service() {
         val utteranceId = "chibi_response_$sequence"
         speechOutput?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {
-                pet?.post {
-                    if (sequence == responseSequence) pet.setExpression(ChibiCharacterView.Expression.TALKING)
+                petView?.post {
+                    if (sequence == responseSequence) {
+                        if (pet != null) pet.setExpression(ChibiCharacterView.Expression.TALKING)
+                        else setVrmExpression(ChibiCharacterView.Expression.TALKING)
+                        avatar3d?.controller?.setBreathSpeaking(true)
+                    }
                 }
             }
             override fun onDone(utteranceId: String?) {
-                pet?.post {
-                    if (sequence == responseSequence) pet.setExpression(response.restingExpression)
+                petView?.post {
+                    if (sequence == responseSequence) {
+                        if (pet != null) pet.setExpression(response.restingExpression)
+                        else setVrmExpression(response.restingExpression)
+                        avatar3d?.controller?.setBreathSpeaking(false)
+                        avatar3d?.controller?.clearAllExpressions()
+                    }
                 }
             }
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) {
-                pet?.post {
-                    if (sequence == responseSequence) pet.setExpression(response.restingExpression)
+                petView?.post {
+                    if (sequence == responseSequence) {
+                        if (pet != null) pet.setExpression(response.restingExpression)
+                        else setVrmExpression(response.restingExpression)
+                        avatar3d?.controller?.setBreathSpeaking(false)
+                        avatar3d?.controller?.clearAllExpressions()
+                    }
                 }
             }
         })
@@ -415,12 +529,16 @@ class PetOverlayService : Service() {
 
     override fun onDestroy() {
         stopDance(); closeAppPicker(); bubble?.removeCallbacks(hideBubble)
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
         speechOutput?.stop()
         speechOutput?.shutdown()
         speechOutput = null
         try { unregisterReceiver(eventReceiver) } catch (_:Exception) {}
         petView?.let { try { windowManager.removeView(it) } catch (_:Exception) {} }
-        petView=null; super.onDestroy()
+        petView=null
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
+        super.onDestroy()
     }
     companion object {
         const val ACTION_CHARACTER_CHANGED="com.chibipet.CHARACTER_CHANGED"
