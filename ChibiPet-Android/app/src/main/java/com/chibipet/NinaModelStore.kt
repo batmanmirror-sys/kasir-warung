@@ -14,6 +14,7 @@ class NinaModelStore(context: Context) {
         val ready: Boolean
     )
 
+    private val contextResolver = context.contentResolver
     private val directory = File(context.filesDir, "voice-models/nina-v3")
     private val modelFile = File(directory, "nina-v3.onnx")
     private val configFile = File(directory, "nina-v3.json")
