@@ -270,9 +270,10 @@ class MainActivity : Activity() {
         }
         val labels = apps.map { it.loadLabel(packageManager).toString() }.toTypedArray()
         val selected = apps.map { it.activityInfo.packageName in allowed }.toBooleanArray()
+        // Keep this dialog list-only. On some Android/OEM versions, combining
+        // setMessage() with setMultiChoiceItems() hides the selectable app rows.
         AlertDialog.Builder(this)
-            .setTitle("Info judul media")
-            .setMessage("Pilih aplikasi musik atau video yang boleh menampilkan judul yang sedang diputar di bawah karakter. Contohnya YouTube ReVanced.")
+            .setTitle("Pilih aplikasi media")
             .setMultiChoiceItems(labels, selected) { _, which, checked ->
                 val pkg = apps[which].activityInfo.packageName
                 if (checked) allowed.add(pkg) else allowed.remove(pkg)
