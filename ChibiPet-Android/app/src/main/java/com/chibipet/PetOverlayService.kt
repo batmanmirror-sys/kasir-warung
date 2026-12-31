@@ -240,8 +240,14 @@ class PetOverlayService : Service() {
             .getStringSet("allowed_packages", emptySet()).orEmpty()
         val showTitle = playing && !title.isNullOrBlank() && sourcePackage != null && sourcePackage in allowedPackages
         mediaTitleView?.apply {
-            text = title.orEmpty()
-            visibility = if (showTitle) View.VISIBLE else View.GONE
+            if (showTitle) {
+                text = title.orEmpty()
+                visibility = View.VISIBLE
+            } else {
+                // Clear stale metadata and fully remove the ticker from layout when idle.
+                text = ""
+                visibility = View.GONE
+            }
         }
         // Media tracking only updates the title label; it does not trigger character animation or speech.
     }
@@ -297,6 +303,9 @@ class PetOverlayService : Service() {
         // Intercept touches before SurfaceView/Filament can consume them as camera-orbit gestures.
         val root = object : FrameLayout(this) {
             override fun onInterceptTouchEvent(event: MotionEvent): Boolean = true
+        }.apply {
+            // The overlay window must stay visually transparent when no media title is shown.
+            setBackgroundColor(Color.TRANSPARENT)
         }
         val active = characters.active()
         val pet: View
