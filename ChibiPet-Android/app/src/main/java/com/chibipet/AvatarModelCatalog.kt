@@ -8,7 +8,8 @@ import java.net.URL
 
 /**
  * Public temporary VRM assets. Files are cached privately in app storage and never
- * replaced with a Canvas drawing if download or rendering fails.
+ * replaced with a Canvas drawing if download or rendering fails. The renderer performs
+ * the deeper VRM structure check after this inexpensive container-header validation.
  */
 object AvatarModelCatalog {
     data class Model(val id: String, val fileName: String, val downloadUrl: String)
