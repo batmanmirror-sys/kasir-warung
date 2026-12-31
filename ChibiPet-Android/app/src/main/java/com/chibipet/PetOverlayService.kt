@@ -20,6 +20,7 @@ import android.os.Build
 import android.os.IBinder
 import android.os.Handler
 import android.os.Looper
+import android.util.Base64
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
@@ -34,6 +35,7 @@ import com.neethu.corelib.AvatarSurfaceView
 import com.neethu.corelib.AvatarConfig
 import com.neethu.corelib.AvatarState
 import java.util.Locale
+import java.io.File
 import kotlin.random.Random
 
 class PetOverlayService : Service() {
@@ -274,6 +276,30 @@ class PetOverlayService : Service() {
         }
     }
 
+    private fun prepareIdleAnimationFile(): File {
+        val directory = File(filesDir, "avatar-animations")
+        val target = File(directory, "idle_loop.vrma")
+        if (target.isFile && target.length() == 157_664L) return target
+
+        directory.mkdirs()
+        val encoded = assets.open("animations/idle_loop.vrma.b64")
+            .bufferedReader()
+            .use { it.readText() }
+        val bytes = Base64.decode(encoded, Base64.DEFAULT)
+        check(bytes.size == 157_664 &&
+            bytes[0] == 'g'.code.toByte() &&
+            bytes[1] == 'l'.code.toByte() &&
+            bytes[2] == 'T'.code.toByte() &&
+            bytes[3] == 'F'.code.toByte()
+        ) { "Berkas animasi idle tidak valid." }
+
+        val temporary = File(directory, "idle_loop.vrma.part")
+        temporary.writeBytes(bytes)
+        if (target.exists()) target.delete()
+        check(temporary.renameTo(target)) { "Tidak bisa menyiapkan animasi idle." }
+        return target
+    }
+
     private fun loadTemporaryAvatar(profile: CharacterProfile, view: AvatarSurfaceView) {
         val modelId = profile.avatarModelId ?: return
         val model = AvatarModelCatalog.model(modelId) ?: run {
@@ -332,8 +358,18 @@ class PetOverlayService : Service() {
                     view.controller.setBreathEnabled(true)
                     view.controller.setSpringBoneEnabled(true)
                     view.controller.setExpressionTransitionDuration(250L)
+                    val idleLoaded = try {
+                        val idleFile = prepareIdleAnimationFile()
+                        view.controller.setVrmaIdleAnimationFromFile(idleFile.absolutePath)
+                    } catch (error: Exception) {
+                        android.util.Log.e("ChibiPet", "Gagal menyiapkan animasi idle VRMA", error)
+                        false
+                    }
                     startBlinkLoop(view)
-                    showBubble("Hai! Aku ${profile.name} ♡")
+                    showBubble(
+                        if (idleLoaded) "Hai! Aku ${profile.name} ♡"
+                        else "Hai! Aku ${profile.name}. Animasi idle belum bisa dimuat."
+                    )
                 }
                 else -> showBubble("Avatar ${profile.name} sedang disiapkan…")
             }
