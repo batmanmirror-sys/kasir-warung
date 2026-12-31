@@ -256,9 +256,11 @@ class MainActivity : Activity() {
         val modes = arrayOf("Diam di tempat", "Bergerak bebas", "Mengelilingi layar")
         val values = arrayOf("stay", "wander", "orbit")
         val selected = values.indexOf(prefs.getString("mode", "stay")).coerceAtLeast(0)
+        // Keep the dialog list-only. Combining setMessage() with a choice list
+        // can cause the Android alert layout to render the message panel without
+        // the selectable rows on some device/OEM dialog implementations.
         AlertDialog.Builder(this)
             .setTitle("Gerakan Chibi Pet")
-            .setMessage("Pilih cara karakter bergerak saat tampil mengambang. Kamu tetap bisa menyeret karakter secara manual.")
             .setSingleChoiceItems(modes, selected) { dialog, which ->
                 prefs.edit().putString("mode", values[which]).apply()
                 sendBroadcast(Intent(PetOverlayService.ACTION_MOTION_MODE_CHANGED).setPackage(packageName))
