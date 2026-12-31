@@ -4,10 +4,10 @@ plugins {
 }
 android {
     namespace = "com.chibipet"
-    compileSdk = 35
+    compileSdk = 37
     defaultConfig {
         applicationId = "com.chibipet"
-        minSdk = 26
+        minSdk = 29
         targetSdk = 35
         versionCode = 1
         versionName = "0.1"
@@ -22,5 +22,6 @@ android {
 }
 
 dependencies {
+    implementation("io.github.hufeiya:corelib:0.1.6")
     testImplementation("junit:junit:4.13.2")
 }
