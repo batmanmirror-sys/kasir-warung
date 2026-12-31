@@ -263,7 +263,10 @@ class PetOverlayService : Service() {
         if (active.avatarModelId != null) {
             val surface = AvatarSurfaceView(
                 this,
-                config = AvatarConfig(backgroundColor = floatArrayOf(0f, 0f, 0f, 0f))
+                config = AvatarConfig(
+                    backgroundColor = floatArrayOf(0f, 0f, 0f, 0f),
+                    transparentBackground = true
+                )
             ).apply {
                 setBackgroundColor(Color.TRANSPARENT)
                 // Keep transparent 3D content above the app window, but below sibling overlay UI.
