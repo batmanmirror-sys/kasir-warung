@@ -473,7 +473,12 @@ class PetOverlayService : Service() {
                     if (!idleReady && builtInAnimationCount > 0) {
                         view.controller.playAnimation(0, true)
                     }
-                    Log.i(TAG, "Avatar idle animation ready: vrma=$idleReady, builtIn=$builtInAnimationCount")
+                    val idleDuration = view.controller.getVrmaAnimationDuration()
+                    Log.i(
+                        TAG,
+                        "Avatar idle diagnostics: model=${profile.avatarModelId}, vrmaLoaded=$idleReady, " +
+                            "vrmaDuration=${idleDuration}s, builtInAnimations=$builtInAnimationCount"
+                    )
                     startBlinkLoop(view)
                     showBubble("Hai! Aku ${profile.name} ♡")
                 }
