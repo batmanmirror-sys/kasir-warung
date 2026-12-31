@@ -12,13 +12,36 @@ data class PetResponse(
 )
 
 object PetResponses {
-    fun touch(): PetResponse {
-        val lines = listOf(
-            "Hehe, geli! Jangan tiba-tiba begitu dong~",
-            "Iya, iya, aku di sini menemanimu! ♡",
-            "Hihi, kamu mau mengajakku bermain?",
-            "Senang kamu datang lagi!"
-        )
+    fun touch(profile: CharacterProfile? = null): PetResponse {
+        val personality = profile?.personality.orEmpty().lowercase()
+        val lines = when {
+            "pemalu" in personality || "lembut" in personality -> listOf(
+                "E-eh, kamu menyentuhku? Hehe…",
+                "Aku di sini kok. Temani aku sebentar, ya.",
+                "Hihi, jadi malu kalau diperhatikan terus."
+            )
+            "serius" in personality || "cuek" in personality -> listOf(
+                "Hm? Ada apa? Aku siap menemanimu.",
+                "Aku di sini. Ada yang ingin kamu lakukan?",
+                "Heh, jangan kira aku tidak memperhatikanmu."
+            )
+            "agresif" in personality || "spontan" in personality -> listOf(
+                "Heh! Siap! Ada apa?!",
+                "Wah! Kaget aku! Mau bertualang?",
+                "Ayo! Aku siap melakukan sesuatu!"
+            )
+            "anggun" in personality || "jahil" in personality -> listOf(
+                "Hmm? Sedang mencariku, ya?",
+                "Hehe, ingin menarik perhatianku rupanya.",
+                "Aku di sini, jangan sungkan menyapaku."
+            )
+            else -> listOf(
+                "Hehe, geli! Jangan tiba-tiba begitu dong~",
+                "Iya, iya, aku di sini menemanimu! ♡",
+                "Hihi, kamu mau mengajakku bermain?",
+                "Senang kamu datang lagi!"
+            )
+        }
         return PetResponse(lines.random(), ChibiCharacterView.Expression.HAPPY,
             ChibiCharacterView.Expression.IDLE, priority = 2)
     }
