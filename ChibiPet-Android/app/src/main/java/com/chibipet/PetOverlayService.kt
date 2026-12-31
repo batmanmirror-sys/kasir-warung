@@ -646,23 +646,13 @@ class PetOverlayService : Service() {
         bubble?.apply { text=message; visibility=View.VISIBLE; removeCallbacks(hideBubble); postDelayed(hideBubble,3200) }
     }
     private val hideBubble=Runnable { bubble?.visibility=View.GONE }
-    private var lastTapAt = 0L
-
     private fun handlePetTap() {
-        val now = android.os.SystemClock.uptimeMillis()
-        if (now - lastTapAt <= DOUBLE_TAP_WINDOW_MS) {
-            lastTapAt = 0L
-            openVoiceAssistant()
-        } else {
-            lastTapAt = now
-            dispatchResponse(PetResponses.appPicker())
-            petView?.postDelayed({
-                if (lastTapAt == now) {
-                    lastTapAt = 0L
-                    showAppPicker()
-                }
-            }, DOUBLE_TAP_WINDOW_MS)
-        }
+        // App launching is a direct-touch action: do not wait for TTS or the
+        // double-tap window, and do not speak/show a character response here.
+        responseSequence++
+        pendingSpeechText = null
+        speechOutput?.stop()
+        showAppPicker()
     }
 
     private fun showAppPicker() {
@@ -887,7 +877,6 @@ class PetOverlayService : Service() {
         private const val POSITION_PREFS = "chibi_pet_overlay_position_v1"
         private const val KEY_POSITION_X = "x"
         private const val KEY_POSITION_Y = "y"
-        private const val DOUBLE_TAP_WINDOW_MS = 220L
         private const val LONG_PRESS_IGNORE_MS = 550L
     }
 }
