@@ -324,7 +324,7 @@ class MainActivity : Activity() {
             .setMessage(message)
             .setItems(choices) { _, which ->
                 when (which) {
-                    0 -> openNinaFilePicker(NINA_PICK_MODEL, "application/octet-stream")
+                    0 -> openNinaFilePicker(NINA_PICK_MODEL, "*/*")
                     1 -> openNinaFilePicker(NINA_PICK_CONFIG, "application/json")
                     2 -> AlertDialog.Builder(this)
                         .setMessage("Hapus model dan konfigurasi Nina dari penyimpanan Chibi Pet?")
