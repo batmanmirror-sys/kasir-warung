@@ -18,6 +18,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.os.Build
 import android.os.IBinder
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
@@ -32,6 +34,7 @@ import com.neethu.corelib.AvatarSurfaceView
 import com.neethu.corelib.AvatarConfig
 import com.neethu.corelib.AvatarState
 import java.util.Locale
+import kotlin.random.Random
 
 class PetOverlayService : Service() {
     private var avatarLifecycleOwner: OverlayAvatarLifecycleOwner? = null
@@ -44,6 +47,21 @@ class PetOverlayService : Service() {
     private var character: ChibiCharacterView? = null
     private var avatar3d: AvatarSurfaceView? = null
     private var displayedAvatarModelId: String? = null
+    private val blinkHandler = Handler(Looper.getMainLooper())
+    private var blinkView: AvatarSurfaceView? = null
+    private val blinkRunnable = object : Runnable {
+        override fun run() {
+            val view = avatar3d ?: return
+            if (view !== blinkView || !view.isAttachedToWindow) return
+            if ("blink" in view.controller.getAvailableExpressions()) {
+                view.controller.setExpression("blink", 1f)
+                blinkHandler.postDelayed({
+                    if (avatar3d === view) view.controller.setExpression("blink", 0f)
+                }, 130L)
+            }
+            blinkHandler.postDelayed(this, 3_000L + Random.nextLong(0L, 2_500L))
+        }
+    }
     private var danceAnimator: AnimatorSet? = null
     private var wasPlaying = false
     private var lastTitle: String? = null
@@ -293,15 +311,31 @@ class PetOverlayService : Service() {
             view.controller.setSpringBoneEnabled(true)
             when (val state = view.controller.state.value) {
                 is AvatarState.Error -> showBubble("Gagal memuat ${profile.name}: ${state.message}")
-                else -> showBubble("Hai! Aku ${profile.name} ♡")
+                is AvatarState.Ready -> {
+                    startBlinkLoop(view)
+                    showBubble("Hai! Aku ${profile.name} ♡")
+                }
+                else -> showBubble("Avatar ${profile.name} sedang disiapkan…")
             }
         } catch (error: Exception) {
             showBubble("Gagal memuat model 3D ${profile.name}.")
         }
     }
 
+    private fun startBlinkLoop(view: AvatarSurfaceView) {
+        blinkHandler.removeCallbacks(blinkRunnable)
+        blinkView = view
+        blinkHandler.postDelayed(blinkRunnable, 1_600L)
+    }
+
+    private fun stopBlinkLoop() {
+        blinkHandler.removeCallbacks(blinkRunnable)
+        blinkView = null
+    }
+
     private fun recreatePet() {
         stopDance()
+        stopBlinkLoop()
         avatarLifecycleOwner?.destroy()
         avatarLifecycleOwner = null
         petView?.let { try { windowManager.removeView(it) } catch (_: Exception) {} }
@@ -528,7 +562,6 @@ class PetOverlayService : Service() {
                         if (pet != null) pet.setExpression(response.restingExpression)
                         else setVrmExpression(response.restingExpression)
                         avatar3d?.controller?.setBreathSpeaking(false)
-                        avatar3d?.controller?.clearAllExpressions()
                     }
                 }
             }
@@ -548,7 +581,7 @@ class PetOverlayService : Service() {
     }
 
     override fun onDestroy() {
-        stopDance(); closeAppPicker(); bubble?.removeCallbacks(hideBubble)
+        stopDance(); stopBlinkLoop(); closeAppPicker(); bubble?.removeCallbacks(hideBubble)
         speechOutput?.stop()
         speechOutput?.shutdown()
         speechOutput = null
