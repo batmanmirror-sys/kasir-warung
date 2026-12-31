@@ -30,7 +30,7 @@ object NinaOnnxEngine {
             require(sampleRate == 22050) { "Sample rate konfigurasi bukan 22.050 Hz." }
             require(phonemeType == "espeak") { "Jenis fonem konfigurasi tidak sesuai dengan Nina v3." }
             require(symbols == 256) { "Jumlah simbol fonem tidak sesuai dengan Nina v3." }
-            require(config.optJSONObject("phoneme_id_map")?.length() ?: 0 > 100) {
+            require((config.optJSONObject("phoneme_id_map")?.length() ?: 0) > 100) {
                 "Tabel ID fonem Nina tidak lengkap."
             }
 
