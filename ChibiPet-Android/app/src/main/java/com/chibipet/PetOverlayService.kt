@@ -154,13 +154,19 @@ class PetOverlayService : Service() {
             speechReady = status == TextToSpeech.SUCCESS
             if (speechReady) {
                 val tts = speechOutput
-                val languageStatus = tts?.setLanguage(Locale("id", "ID"))
+                var languageStatus = tts?.setLanguage(Locale("id", "ID"))
                 if (languageStatus == TextToSpeech.LANG_MISSING_DATA ||
                     languageStatus == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    speechReady = false
-                } else if (tts != null) {
-                    // Give the companion a lighter, brighter anime-chibi delivery.
-                    // Prefer an installed Indonesian voice that works offline.
+                    languageStatus = tts?.setLanguage(Locale("id"))
+                }
+                if (languageStatus == TextToSpeech.LANG_MISSING_DATA ||
+                    languageStatus == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    languageStatus = tts?.setLanguage(Locale.getDefault())
+                }
+                speechReady = languageStatus != null &&
+                    languageStatus != TextToSpeech.LANG_MISSING_DATA &&
+                    languageStatus != TextToSpeech.LANG_NOT_SUPPORTED
+                if (speechReady && tts != null) {
                     val localIndonesianVoice = tts.voices
                         ?.filter { it.locale.language == "id" && !it.isNetworkConnectionRequired }
                         ?.sortedByDescending { voice ->
@@ -174,6 +180,9 @@ class PetOverlayService : Service() {
                     if (localIndonesianVoice != null) tts.voice = localIndonesianVoice
                     tts.setPitch(1.32f)
                     tts.setSpeechRate(0.91f)
+                    Log.i(TAG, "TTS ready; language=" + tts.voice?.locale)
+                } else {
+                    Log.w(TAG, "No usable TTS language installed on this device.")
                 }
             }
         }
@@ -306,16 +315,23 @@ class PetOverlayService : Service() {
             y=savedPosition.getInt(KEY_POSITION_Y,dp(110)).coerceIn(0,(metrics.heightPixels-height).coerceAtLeast(0))
         }
         var downX=0f; var downY=0f; var startX=0; var startY=0; var moved=false
-        root.setOnTouchListener { _,event ->
+        val overlayTouchListener = View.OnTouchListener { _, event ->
             when(event.action) {
-                MotionEvent.ACTION_DOWN -> { motionHandler.removeCallbacks(motionRunnable); downX=event.rawX; downY=event.rawY; startX=params.x; startY=params.y; moved=false; true }
+                MotionEvent.ACTION_DOWN -> {
+                    motionHandler.removeCallbacks(motionRunnable)
+                    downX=event.rawX; downY=event.rawY
+                    startX=params.x; startY=params.y; moved=false
+                    true
+                }
                 MotionEvent.ACTION_MOVE -> {
                     val dx=(event.rawX-downX).toInt(); val dy=(event.rawY-downY).toInt()
                     if(kotlin.math.abs(dx)+kotlin.math.abs(dy)>dp(5)) moved=true
-                    val m=resources.displayMetrics
-                    params.x=(startX+dx).coerceIn(0,(m.widthPixels-params.width).coerceAtLeast(0))
-                    params.y=(startY+dy).coerceIn(0,(m.heightPixels-params.height).coerceAtLeast(0))
-                    try { windowManager.updateViewLayout(root,params) } catch (_:IllegalArgumentException) {}
+                    if (moved) {
+                        val m=resources.displayMetrics
+                        params.x=(startX+dx).coerceIn(0,(m.widthPixels-params.width).coerceAtLeast(0))
+                        params.y=(startY+dy).coerceIn(0,(m.heightPixels-params.height).coerceAtLeast(0))
+                        try { windowManager.updateViewLayout(root,params) } catch (_:IllegalArgumentException) {}
+                    }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
@@ -328,9 +344,20 @@ class PetOverlayService : Service() {
                     if (motionMode != "stay") restartMotion()
                     true
                 }
+                MotionEvent.ACTION_CANCEL -> {
+                    if (motionMode != "stay") restartMotion()
+                    true
+                }
                 else -> true
             }
         }
+        // SurfaceView receives touch before its parent and the SDK interprets
+        // those gestures as camera orbit. Intercept on the avatar itself so a
+        // finger drag moves the floating window instead of rotating the model.
+        pet.isClickable = true
+        pet.setOnTouchListener(overlayTouchListener)
+        root.isClickable = true
+        root.setOnTouchListener(overlayTouchListener)
         windowManager.addView(root,params)
         petView = root
 
