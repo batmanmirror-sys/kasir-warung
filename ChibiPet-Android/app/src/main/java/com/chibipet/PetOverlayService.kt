@@ -115,6 +115,7 @@ class PetOverlayService : Service() {
     private var lastTitle: String? = null
     private var speechOutput: TextToSpeech? = null
     private var speechReady = false
+    private var pendingSpeechText: String? = null
     private lateinit var params: WindowManager.LayoutParams
 
     private val eventReceiver = object : BroadcastReceiver() {
@@ -181,6 +182,10 @@ class PetOverlayService : Service() {
                     tts.setPitch(1.32f)
                     tts.setSpeechRate(0.91f)
                     Log.i(TAG, "TTS ready; language=" + tts.voice?.locale)
+                    pendingSpeechText?.let { pending ->
+                        pendingSpeechText = null
+                        speak(pending)
+                    }
                 } else {
                     Log.w(TAG, "No usable TTS language installed on this device.")
                 }
@@ -266,7 +271,10 @@ class PetOverlayService : Service() {
     private fun showPet() {
         if (petView?.isAttachedToWindow == true) return
         if (petView != null) petView = null
-        val root = FrameLayout(this)
+        // Intercept touches before SurfaceView/Filament can consume them as camera-orbit gestures.
+        val root = object : FrameLayout(this) {
+            override fun onInterceptTouchEvent(event: MotionEvent): Boolean = true
+        }
         val active = characters.active()
         val pet: View
         if (active.avatarModelId != null) {
@@ -351,12 +359,10 @@ class PetOverlayService : Service() {
                 else -> true
             }
         }
-        // SurfaceView receives touch before its parent and the SDK interprets
-        // those gestures as camera orbit. Intercept on the avatar itself so a
-        // finger drag moves the floating window instead of rotating the model.
-        pet.isClickable = true
-        pet.setOnTouchListener(overlayTouchListener)
+        // The root intercepts every gesture before the 3D SurfaceView receives it.
+        // This makes drag move the floating window and tap trigger the pet actions.
         root.isClickable = true
+        root.isFocusable = true
         root.setOnTouchListener(overlayTouchListener)
         windowManager.addView(root,params)
         petView = root
@@ -716,7 +722,13 @@ class PetOverlayService : Service() {
         val pet = character
         if (pet != null) pet.playReaction(response.expression) else setVrmExpression(response.expression)
         showBubble(response.speech)
-        if (!speechReady || response.speech.isBlank()) return
+        if (response.speech.isBlank()) return
+        if (!speechReady) {
+            // TTS initialization is asynchronous; retain the latest response
+            // instead of silently dropping the first interaction after startup.
+            pendingSpeechText = response.speech
+            return
+        }
 
         val sequence = ++responseSequence
         val utteranceId = "chibi_response_$sequence"
