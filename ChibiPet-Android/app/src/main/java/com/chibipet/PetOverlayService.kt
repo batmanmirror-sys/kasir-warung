@@ -74,6 +74,8 @@ class PetOverlayService : Service() {
             when (intent?.action) {
                 MediaSessionObserverService.ACTION_MEDIA_STATE -> handleMediaState(intent)
                 ACTION_CHARACTER_CHANGED -> {
+                    responseSequence++
+                    speechOutput?.stop()
                     val active = characters.active()
                     if (active.avatarModelId != displayedAvatarModelId) {
                         if (active.avatarModelId != null && avatar3d != null) {
