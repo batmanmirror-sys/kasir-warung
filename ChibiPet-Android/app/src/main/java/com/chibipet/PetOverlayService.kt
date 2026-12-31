@@ -140,7 +140,12 @@ class PetOverlayService : Service() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
                 MediaSessionObserverService.ACTION_MEDIA_STATE -> handleMediaState(intent)
-                ACTION_MOTION_MODE_CHANGED -> { motionMode = getSharedPreferences(MOTION_PREFS, Context.MODE_PRIVATE).getString(MOTION_MODE_KEY, "stay") ?: "stay"; restartMotion() }
+                ACTION_MOTION_MODE_CHANGED -> {
+                    motionMode = getSharedPreferences(MOTION_PREFS, Context.MODE_PRIVATE)
+                        .getString(MOTION_MODE_KEY, "stay") ?: "stay"
+                    avatar3d?.let { applyMotionAnimation(it) }
+                    restartMotion()
+                }
                 ACTION_CHARACTER_CHANGED -> {
                     responseSequence++
                     speechOutput?.stop()
@@ -422,6 +427,49 @@ class PetOverlayService : Service() {
         return target
     }
 
+    private fun prepareWalkAnimationFile(): File {
+        val directory = File(filesDir, "avatar-animations")
+        val target = File(directory, "walk_loop.vrma")
+        if (target.isFile && target.length() == 33_760L) return target
+
+        directory.mkdirs()
+        val encoded = assets.open("animations/walk_loop.vrma.b64")
+            .bufferedReader()
+            .use { it.readText() }
+        val bytes = Base64.decode(encoded, Base64.DEFAULT)
+        check(bytes.size == 33_760 &&
+            bytes[0] == 'g'.code.toByte() &&
+            bytes[1] == 'l'.code.toByte() &&
+            bytes[2] == 'T'.code.toByte() &&
+            bytes[3] == 'F'.code.toByte()
+        ) { "Berkas animasi berjalan tidak valid." }
+
+        val temporary = File(directory, "walk_loop.vrma.part")
+        temporary.writeBytes(bytes)
+        if (target.exists()) target.delete()
+        check(temporary.renameTo(target)) { "Tidak bisa menyiapkan animasi berjalan." }
+        return target
+    }
+
+    private fun applyMotionAnimation(view: AvatarSurfaceView): Boolean {
+        return runCatching {
+            val animationFile = if (motionMode == "wander") {
+                prepareWalkAnimationFile()
+            } else {
+                prepareIdleAnimationFile()
+            }
+            val ready = view.controller.setVrmaIdleAnimationFromFile(animationFile.absolutePath)
+            if (ready) {
+                Log.i(TAG, "Avatar motion clip installed: mode=$motionMode, file=${animationFile.name}")
+            } else {
+                Log.w(TAG, "Avatar motion clip rejected: mode=$motionMode")
+            }
+            ready
+        }.onFailure { error ->
+            Log.e(TAG, "Unable to install avatar motion clip for mode=$motionMode.", error)
+        }.getOrDefault(false)
+    }
+
     private fun loadTemporaryAvatar(profile: CharacterProfile, view: AvatarSurfaceView) {
         val modelId = profile.avatarModelId ?: return
         val model = AvatarModelCatalog.model(modelId) ?: run {
@@ -482,21 +530,16 @@ class PetOverlayService : Service() {
                     view.controller.setExpressionTransitionDuration(250L)
                     // Install a looping VRMA idle clip so humanoid models do not
                     // remain in their bind/T-pose. Keep a built-in clip as fallback.
-                    val idleReady = runCatching {
-                        view.controller.setVrmaIdleAnimationFromFile(
-                            prepareIdleAnimationFile().absolutePath
-                        )
-                    }.onFailure { error ->
-                        Log.e(TAG, "Unable to install VRMA idle animation.", error)
-                    }.getOrDefault(false)
-                    if (!idleReady && builtInAnimationCount > 0) {
+                    val motionClipReady = applyMotionAnimation(view)
+                    if (!motionClipReady && builtInAnimationCount > 0) {
                         view.controller.playAnimation(0, true)
                     }
-                    val idleDuration = view.controller.getVrmaAnimationDuration()
+                    val motionDuration = view.controller.getVrmaAnimationDuration()
                     Log.i(
                         TAG,
-                        "Avatar idle diagnostics: model=${profile.avatarModelId}, vrmaLoaded=$idleReady, " +
-                            "vrmaDuration=${idleDuration}s, builtInAnimations=$builtInAnimationCount"
+                        "Avatar motion diagnostics: model=${profile.avatarModelId}, " +
+                            "mode=$motionMode, vrmaLoaded=$motionClipReady, " +
+                            "vrmaDuration=${motionDuration}s, builtInAnimations=$builtInAnimationCount"
                     )
                     startBlinkLoop(view)
                     showBubble("Hai! Aku ${profile.name} ♡")
