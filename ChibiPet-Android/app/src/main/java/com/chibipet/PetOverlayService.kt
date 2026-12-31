@@ -78,11 +78,10 @@ class PetOverlayService : Service() {
                     speechOutput?.stop()
                     val active = characters.active()
                     if (active.avatarModelId != displayedAvatarModelId) {
-                        if (active.avatarModelId != null && avatar3d != null) {
-                            displayedAvatarModelId = active.avatarModelId
-                            avatar3d!!.controller.clearModel()
-                            loadTemporaryAvatar(active, avatar3d!!)
-                        } else recreatePet()
+                        // Recreate the SurfaceView for model switches. corelib 0.1.5
+                        // has no public clearModel() API; destroying the old view
+                        // also releases its renderer deterministically.
+                        recreatePet()
                     } else character?.updateProfile(active)
                     if (!wasPlaying) showBubble("Hai! Aku ${active.name} ♡")
                 }
@@ -301,13 +300,19 @@ class PetOverlayService : Service() {
     ) {
         if (avatar3d !== view || !view.isAttachedToWindow ||
             profile.avatarModelId != displayedAvatarModelId) return
-        if (!view.controller.rendererAttached.value) {
-            if (attempt >= 40) {
-                showBubble("Renderer 3D belum siap. Coba tampilkan ulang Chibi Pet.")
-            } else view.postDelayed({ waitForRendererAndLoad(profile, view, file, attempt + 1) }, 100L)
-            return
-        }
         try {
+            // corelib 0.1.5 does not expose rendererAttached. Its controller
+            // reports this transient state until AvatarSurfaceView attaches.
+            val beforeLoad = view.controller.state.value
+            if (beforeLoad is AvatarState.Error &&
+                beforeLoad.message.contains("Renderer not attached", ignoreCase = true)) {
+                if (attempt >= 40) {
+                    showBubble("Renderer 3D belum siap. Coba tampilkan ulang Chibi Pet.")
+                } else view.postDelayed({
+                    waitForRendererAndLoad(profile, view, file, attempt + 1)
+                }, 100L)
+                return
+            }
             view.controller.loadModelFromFile(file.absolutePath)
             view.controller.setBreathEnabled(true)
             view.controller.setSpringBoneEnabled(true)
