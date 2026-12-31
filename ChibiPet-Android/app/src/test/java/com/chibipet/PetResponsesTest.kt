@@ -12,6 +12,27 @@ class PetResponsesTest {
         assertEquals(2, response.priority)
     }
 
+    @Test fun touchResponseReflectsCharacterPersonality() {
+        val shy = PetResponses.touch(CharacterProfile.starter().copy(
+            personality = "Lembut dan pemalu"
+        ))
+        val bold = PetResponses.touch(CharacterProfile.starter().copy(
+            personality = "Agresif dan spontan"
+        ))
+        assertTrue(shy.speech in listOf(
+            "E-eh, kamu menyentuhku? Hehe…",
+            "Aku di sini kok. Temani aku sebentar, ya.",
+            "Hihi, jadi malu kalau diperhatikan terus."
+        ))
+        assertTrue(bold.speech in listOf(
+            "Heh! Siap! Ada apa?!",
+            "Wah! Kaget aku! Mau bertualang?",
+            "Ayo! Aku siap melakukan sesuatu!"
+        ))
+        assertEquals(ChibiCharacterView.Expression.HAPPY, shy.expression)
+        assertEquals(ChibiCharacterView.Expression.HAPPY, bold.expression)
+    }
+
     @Test fun appPickerCarriesItsActionAndInvitation() {
         val response = PetResponses.appPicker()
         assertEquals(PetAction.OPEN_APP_PICKER, response.action)
