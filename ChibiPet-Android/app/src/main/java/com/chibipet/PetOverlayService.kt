@@ -365,7 +365,10 @@ class PetOverlayService : Service() {
         root.addView(pet,FrameLayout.LayoutParams(dp(170),dp(190),Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         root.addView(speech,FrameLayout.LayoutParams(-2,-2,Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         // Keep the ticker close to the requested 2.5 cm width; long titles scroll inside it.
-        root.addView(mediaTitle,FrameLayout.LayoutParams(dp(96),dp(28),Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+        // Raise the label by about 1.5 cm from the bottom edge.
+        root.addView(mediaTitle,FrameLayout.LayoutParams(dp(96),dp(28),Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            bottomMargin = dp(57)
+        })
         val savedPosition = getSharedPreferences(POSITION_PREFS, Context.MODE_PRIVATE)
         val metrics = resources.displayMetrics
         params=WindowManager.LayoutParams(dp(190),dp(226),WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
