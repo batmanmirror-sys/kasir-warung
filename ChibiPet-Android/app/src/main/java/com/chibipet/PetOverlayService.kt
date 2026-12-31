@@ -52,6 +52,39 @@ class PetOverlayService : Service() {
     private var displayedAvatarModelId: String? = null
     private val blinkHandler = Handler(Looper.getMainLooper())
     private val overlayWatchdog = Handler(Looper.getMainLooper())
+    private val motionHandler = Handler(Looper.getMainLooper())
+    private var motionMode = "stay"
+    private var motionStartedAt = 0L
+    private val motionRunnable = object : Runnable {
+        override fun run() {
+            val root = petView
+            if (motionMode == "stay" || root?.isAttachedToWindow != true) return
+            val m = resources.displayMetrics
+            val minX = dp(12); val maxX = (m.widthPixels - params.width - dp(12)).coerceAtLeast(minX)
+            val minY = dp(72); val maxY = (m.heightPixels - params.height - dp(96)).coerceAtLeast(minY)
+            val t = (android.os.SystemClock.uptimeMillis() - motionStartedAt) / 1000f
+            val point = if (motionMode == "orbit") {
+                val l=minX.toFloat(); val top=minY.toFloat(); val r=maxX.toFloat(); val b=maxY.toFloat()
+                val w=(r-l).coerceAtLeast(1f); val h=(b-top).coerceAtLeast(1f)
+                val perimeter=2f*(w+h); val d=(t*dp(75))%perimeter
+                when {
+                    d<w -> Pair(l+d,top)
+                    d<w+h -> Pair(r,top+d-w)
+                    d<2f*w+h -> Pair(r-(d-w-h),b)
+                    else -> Pair(l,b-(d-2f*w-h))
+                }
+            } else {
+                val cx=(minX+maxX)/2f; val cy=(minY+maxY)/2f
+                Pair(cx+kotlin.math.sin(t*.37f)*((maxX-minX)/2f),
+                    cy+kotlin.math.sin(t*.61f)*((maxY-minY)/2f))
+            }
+            params.x=point.first.toInt().coerceIn(minX,maxX)
+            params.y=point.second.toInt().coerceIn(minY,maxY)
+            try { windowManager.updateViewLayout(root,params) } catch (_:Exception) { return }
+            motionHandler.postDelayed(this,40L)
+        }
+    }
+    
     private val overlayWatchdogRunnable = object : Runnable {
         override fun run() {
             if (Settings.canDrawOverlays(this@PetOverlayService) &&
@@ -88,6 +121,7 @@ class PetOverlayService : Service() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
                 MediaSessionObserverService.ACTION_MEDIA_STATE -> handleMediaState(intent)
+                ACTION_MOTION_MODE_CHANGED -> { motionMode = getSharedPreferences(MOTION_PREFS, Context.MODE_PRIVATE).getString(MOTION_MODE_KEY, "stay") ?: "stay"; restartMotion() }
                 ACTION_CHARACTER_CHANGED -> {
                     responseSequence++
                     speechOutput?.stop()
@@ -144,9 +178,11 @@ class PetOverlayService : Service() {
             }
         }
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        motionMode = getSharedPreferences(MOTION_PREFS, Context.MODE_PRIVATE).getString(MOTION_MODE_KEY, "stay") ?: "stay"
         val filter = IntentFilter().apply {
             addAction(MediaSessionObserverService.ACTION_MEDIA_STATE)
             addAction(ACTION_CHARACTER_CHANGED)
+            addAction(ACTION_MOTION_MODE_CHANGED)
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
         }
@@ -269,7 +305,7 @@ class PetOverlayService : Service() {
         var downX=0f; var downY=0f; var startX=0; var startY=0; var moved=false
         root.setOnTouchListener { _,event ->
             when(event.action) {
-                MotionEvent.ACTION_DOWN -> { downX=event.rawX; downY=event.rawY; startX=params.x; startY=params.y; moved=false; true }
+                MotionEvent.ACTION_DOWN -> { motionHandler.removeCallbacks(motionRunnable); downX=event.rawX; downY=event.rawY; startX=params.x; startY=params.y; moved=false; true }
                 MotionEvent.ACTION_MOVE -> {
                     val dx=(event.rawX-downX).toInt(); val dy=(event.rawY-downY).toInt()
                     if(kotlin.math.abs(dx)+kotlin.math.abs(dy)>dp(5)) moved=true
@@ -286,6 +322,7 @@ class PetOverlayService : Service() {
                             .putInt(KEY_POSITION_Y, params.y)
                             .apply()
                     } else handlePetTap()
+                    if (motionMode != "stay") restartMotion()
                     true
                 }
                 else -> true
@@ -295,6 +332,7 @@ class PetOverlayService : Service() {
         petView = root
 
         if (pet is ChibiCharacterView) pet.startIdleAnimation()
+        restartMotion()
         if (pet is AvatarSurfaceView) {
             pet.post { loadTemporaryAvatar(active, pet) }
         }
@@ -407,7 +445,15 @@ class PetOverlayService : Service() {
         blinkView = null
     }
 
+    private fun restartMotion() {
+        motionHandler.removeCallbacks(motionRunnable)
+        if (motionMode == "stay" || petView?.isAttachedToWindow != true) return
+        motionStartedAt = android.os.SystemClock.uptimeMillis()
+        motionHandler.post(motionRunnable)
+    }
+
     private fun recreatePet() {
+        motionHandler.removeCallbacks(motionRunnable)
         stopDance()
         stopBlinkLoop()
         avatarLifecycleOwner?.destroy()
@@ -501,7 +547,7 @@ class PetOverlayService : Service() {
             packageManager.queryIntentActivities(launcher, 0)
                 .mapNotNull { resolve ->
                     val info = resolve.activityInfo?.applicationInfo ?: return@mapNotNull null
-                    if (info.packageName == packageName) return@mapNotNull null
+                    if (info.packageName == packageName || AppSafetyPolicy.isFinancialOrSensitivePackage(info.packageName)) return@mapNotNull null
                     val launchIntent = packageManager.getLaunchIntentForPackage(info.packageName)
                         ?: return@mapNotNull null
                     Triple(info, resolve.loadLabel(packageManager).toString(), launchIntent)
@@ -671,6 +717,7 @@ class PetOverlayService : Service() {
     override fun onDestroy() {
         Log.w(TAG, "Foreground overlay service is being destroyed.")
         overlayWatchdog.removeCallbacks(overlayWatchdogRunnable)
+        motionHandler.removeCallbacks(motionRunnable)
         stopDance(); stopBlinkLoop(); closeAppPicker(); bubble?.removeCallbacks(hideBubble)
         speechOutput?.stop()
         speechOutput?.shutdown()
@@ -703,6 +750,9 @@ class PetOverlayService : Service() {
         private const val TAG = "ChibiPetOverlay"
         private const val OVERLAY_WATCHDOG_INTERVAL_MS = 5_000L
         const val ACTION_CHARACTER_CHANGED="com.chibipet.CHARACTER_CHANGED"
+        const val ACTION_MOTION_MODE_CHANGED = "com.chibipet.MOTION_MODE_CHANGED"
+        private const val MOTION_PREFS = "chibi_pet_motion_prefs"
+        private const val MOTION_MODE_KEY = "mode"
         private const val POSITION_PREFS = "chibi_pet_overlay_position_v1"
         private const val KEY_POSITION_X = "x"
         private const val KEY_POSITION_Y = "y"
