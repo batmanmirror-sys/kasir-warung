@@ -40,7 +40,7 @@ jobs:
 
       - name: Publish SDK to local Maven repository
         working-directory: AIAvatar-SDK
-        run: VERSION=2b1f714 ./gradlew :corelib:publishReleasePublicationToMavenLocal --no-daemon
+        run: VERSION=f51f47f ./gradlew :corelib:publishReleasePublicationToMavenLocal --no-daemon
 
       - name: Run character engine unit tests
         working-directory: ChibiPet-Android
