@@ -1,5 +1,7 @@
 name: Build Chibi Pet APK
 
+# Rebuild from the latest chibi-pet branch after overlay recovery diagnostics.
+
 on:
   workflow_dispatch:
   push:
