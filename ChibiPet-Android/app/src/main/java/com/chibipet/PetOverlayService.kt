@@ -358,18 +358,12 @@ class PetOverlayService : Service() {
                     view.controller.setBreathEnabled(true)
                     view.controller.setSpringBoneEnabled(true)
                     view.controller.setExpressionTransitionDuration(250L)
-                    val idleLoaded = try {
-                        val idleFile = prepareIdleAnimationFile()
-                        view.controller.setVrmaIdleAnimationFromFile(idleFile.absolutePath)
-                    } catch (error: Exception) {
-                        android.util.Log.e("ChibiPet", "Gagal menyiapkan animasi idle VRMA", error)
-                        false
-                    }
+                    // Temporarily keep external VRMA playback disabled.
+                    // The SDK renderer still uses an opaque UiHelper by default;
+                    // fix and validate its Filament surface lifecycle before
+                    // enabling a native animation pipeline on the device again.
                     startBlinkLoop(view)
-                    showBubble(
-                        if (idleLoaded) "Hai! Aku ${profile.name} ♡"
-                        else "Hai! Aku ${profile.name}. Animasi idle belum bisa dimuat."
-                    )
+                    showBubble("Hai! Aku ${profile.name} ♡")
                 }
                 else -> showBubble("Avatar ${profile.name} sedang disiapkan…")
             }
