@@ -28,6 +28,7 @@ class MainActivity : Activity() {
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private lateinit var characters: CharacterRepository
     private lateinit var characterMemories: CharacterMemoryRepository
+    private lateinit var ninaModelStore: NinaModelStore
     private lateinit var characterGallery: LinearLayout
     private var speechOutput: TextToSpeech? = null
     private var speechReady = false
@@ -39,6 +40,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         characters = CharacterRepository(this)
         characterMemories = CharacterMemoryRepository(this)
+        ninaModelStore = NinaModelStore(this)
         speechOutput = TextToSpeech(this) { status ->
             speechReady = status == TextToSpeech.SUCCESS
             if (speechReady) {
@@ -91,6 +93,10 @@ class MainActivity : Activity() {
             text = "🎙 Perintah suara"
             setOnClickListener { startVoiceInput() }
         }
+        val ninaVoice = Button(this).apply {
+            text = "🔊 Pengaturan suara Nina"
+            setOnClickListener { showNinaVoiceSettings() }
+        }
         val accessibilityPermission = Button(this).apply {
             text = "Aktifkan kendali navigasi HP"
             setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
@@ -121,7 +127,7 @@ class MainActivity : Activity() {
             text = "Akses notifikasi diperlukan Android untuk membaca sesi media. Izin sistem ini secara teknis juga memberi akses ke notifikasi, tetapi Chibi Pet tidak membaca atau menyimpan isi notifikasi. Aplikasi hanya mengambil status pemutaran dan judul media; tidak merekam audio. Data karakter saat ini disimpan lokal di perangkat."
             textSize = 13f; gravity = Gravity.CENTER; setPadding(0, dp(18), 0, 0)
         }
-        listOf(title, intro, galleryTitle, galleryHint, characterGallery, newCharacter, memories, breed, jogress, customize, movement, voice, accessibilityPermission, permission, mediaPermission, mediaTitleSettings, start, stop, note).forEach(layout::addView)
+        listOf(title, intro, galleryTitle, galleryHint, characterGallery, newCharacter, memories, breed, jogress, customize, movement, voice, ninaVoice, accessibilityPermission, permission, mediaPermission, mediaTitleSettings, start, stop, note).forEach(layout::addView)
         ScrollView(this).apply { addView(layout) }.also { setContentView(it) }; refreshCharacterInfo()
         if (intent.getBooleanExtra(EXTRA_START_VOICE, false)) window.decorView.post { startVoiceInput() }
     }
@@ -297,6 +303,78 @@ class MainActivity : Activity() {
             }
             .setNegativeButton("Batal", null)
             .show()
+    }
+
+    private fun showNinaVoiceSettings() {
+        val status = ninaModelStore.status()
+        val message = when {
+            status.ready -> "Model Nina dan file konfigurasi sudah tersimpan di penyimpanan internal Chibi Pet. Mesin suara Nina belum diaktifkan sampai runtime inferensinya selesai diintegrasikan."
+            status.modelInstalled -> "File model ONNX sudah dipasang, tetapi file konfigurasi JSON belum ada."
+            status.configInstalled -> "File konfigurasi JSON sudah dipasang, tetapi model ONNX belum ada."
+            else -> "Pasang dua file resmi Nina v3 secara terpisah. Pilih file .onnx dan file .json dari folder unduhan. Keduanya akan disalin ke penyimpanan internal aplikasi."
+        }
+        val choices = arrayOf(
+            "Pilih model Nina (.onnx)",
+            "Pilih konfigurasi Nina (.json)",
+            "Hapus file Nina yang terpasang"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Suara Nina v3")
+            .setMessage(message)
+            .setItems(choices) { _, which ->
+                when (which) {
+                    0 -> openNinaFilePicker(NINA_PICK_MODEL, "application/octet-stream")
+                    1 -> openNinaFilePicker(NINA_PICK_CONFIG, "application/json")
+                    2 -> AlertDialog.Builder(this)
+                        .setMessage("Hapus model dan konfigurasi Nina dari penyimpanan Chibi Pet?")
+                        .setNegativeButton("Batal", null)
+                        .setPositiveButton("Hapus") { _, _ ->
+                            ninaModelStore.delete()
+                            showNinaVoiceSettings()
+                        }.show()
+                }
+            }
+            .setNegativeButton("Tutup", null)
+            .show()
+    }
+
+    private fun openNinaFilePicker(requestCode: Int, mimeType: String) {
+        val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = mimeType
+        }
+        try { startActivityForResult(picker, requestCode) }
+        catch (_: Exception) {
+            AlertDialog.Builder(this)
+                .setMessage("Pemilih file Android tidak dapat dibuka.")
+                .setPositiveButton("Tutup", null).show()
+        }
+    }
+
+    @Deprecated("Using the Android document picker for local model installation.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != NINA_PICK_MODEL && requestCode != NINA_PICK_CONFIG) return
+        if (resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        val isModel = requestCode == NINA_PICK_MODEL
+        val result = runCatching {
+            ninaModelStore.install(uri, isModel)
+        }
+        result.onSuccess {
+            val status = ninaModelStore.status()
+            val detail = when {
+                status.ready -> "Kedua file Nina v3 berhasil disalin dan lolos pemeriksaan dasar. Runtime suara belum aktif; tahap integrasi inferensi masih diperlukan."
+                isModel -> "File ONNX tersimpan. Selanjutnya pilih file konfigurasi .json."
+                else -> "File JSON tersimpan. Selanjutnya pilih model .onnx."
+            }
+            AlertDialog.Builder(this).setTitle("Pemasangan file Nina").setMessage(detail)
+                .setPositiveButton("OK") { _, _ -> showNinaVoiceSettings() }.show()
+        }.onFailure { error ->
+            AlertDialog.Builder(this).setTitle("File Nina tidak dapat dipasang")
+                .setMessage(error.message ?: "Periksa file yang dipilih lalu coba lagi.")
+                .setPositiveButton("OK", null).show()
+        }
     }
 
     private fun showMotionSettings() {
@@ -597,5 +675,7 @@ class MainActivity : Activity() {
     companion object {
         const val EXTRA_START_VOICE = "com.chibipet.extra.START_VOICE"
         private const val VOICE_PERMISSION_REQUEST = 4103
+        private const val NINA_PICK_MODEL = 5101
+        private const val NINA_PICK_CONFIG = 5102
     }
 }
