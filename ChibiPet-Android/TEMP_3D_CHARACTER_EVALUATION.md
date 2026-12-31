@@ -1,43 +1,50 @@
 # Temporary 3D Character Evaluation — Female Anime
 
-Status: candidate selected for a controlled prototype; not yet integrated or approved as a shipped asset.
+Status: **Akane selected for the first visual/rendering prototype. Not yet integrated into the APK.** This is a temporary test avatar, not a replacement for the final Shiranui target.
 
-## Selected candidate
+## Selected candidate: Akane (Mint GG)
 
-**Vita (ヴィータ), VRoid Project sample character**
-- Catalog page: https://handy.moe/3d/vita/
-- Download offered by catalog: VRM 0.x, 13.5 MB.
-- Visual: silver-haired anime girl, teal/navy bodysuit and long boots.
-- Catalog describes a VRM humanoid skeleton and labels the model CC0.
-- Do not treat the catalog label as final legal verification. Pixiv's official FAQ says VRoid sample models can have different terms and only identifies particular samples as CC0: https://vroid.pixiv.help/hc/en-us/articles/4402614652569. Before bundling or redistributing Vita, inspect the downloaded VRM's embedded license metadata and confirm the exact model's terms. Keep a copy of the license/metadata with the asset.
+- Official source and download page: https://mint.gg/ai-3d-character-generator
+- Direct VRM 1.0 download currently linked by the source page: https://mint.gg/paper-files/dec505/akane-vrm1.vrm
+- Visual identity: anime fox girl, copper hair, fluffy fox tail.
+- Published model data: 54 humanoid bones, blink controls, five mouth shapes, five emotions, spring bones and MToon shading.
+- Published size: approximately 2.5 MB; 51,857 triangles.
+- The source page states that the model may be edited, shared and used commercially without credit, with exclusions for very violent, sexual, hateful, political and religious use. Preserve the source/terms with the asset and re-check the embedded VRM license metadata after obtaining the file.
 
-## Rig and animation assessment
+Source details: https://mint.gg/ai-3d-character-generator
 
-- Humanoid rig: confirmed by the model catalog.
-- Facial expression / blendshape availability on this exact Vita file: **not yet verified**.
-- Spring bones for hair/clothing on this exact file: **not yet verified**.
-- Embedded animation clips: **not listed / not verified**. A humanoid rig does not itself mean that idle, walk, dance, or greet clips are included.
-- VRM as a format can represent humanoid pose, facial expressions and gaze; common expressions include blink, joy/sadness and A-I-U-E-O mouth shapes. This is a format capability, not proof that every expression is authored in Vita.
-- VRM Animation (.vrma) can carry reusable humanoid pose and expression animation: https://vrm.dev/en/vrma/
+## Visual acceptance gate — no repeat of the old generic placeholder
 
-## Android integration assessment
+The floating avatar must be rendered from the actual selected 3D model asset. It must not silently fall back to the old procedural Canvas drawing, a flat icon, a recolored generic body, or a low-detail toy-like placeholder.
 
-Current Chibi Pet app is a native Kotlin Android app. ChibiCharacterView is a custom Canvas View; app Gradle dependencies currently contain Android/Kotlin plus JUnit only. There is no 3D renderer dependency or model asset in the app.
+Before calling the avatar integrated, verify all of the following:
+1. The actual Akane model is visible in the app at phone scale, with its anime face, copper hair, fox ears/tail and clothing intact.
+2. The model rotates/poses as a 3D character; it is not a static 2D drawing.
+3. Blink, all available facial expressions, and five vowel mouth shapes can be triggered.
+4. Hair/tail spring motion is present or a documented equivalent is implemented.
+5. The same model and renderer are used by both the character gallery and floating overlay.
+6. A screenshot/video from the real OPPO CPH2477 (Android 12) confirms the appearance. CI compilation alone is not visual QA.
 
-Recommended path:
-1. Keep the existing response/event interface and character selection/profile system independent of renderer.
-2. Prototype the Vita VRM offline in Blender/UniVRM first; inspect humanoid bones, morph targets, spring bones, texture count/resolution, materials and embedded license metadata.
-3. If the target is a GLB renderer, convert/export a GLB while preserving skinning, materials and morph targets. VRM-only metadata (humanoid mapping, expressions, look-at, spring-bone settings and license metadata) may not survive a generic conversion; record/export the required mappings separately and validate them.
-4. Integrate a small GLB renderer such as Google's Filament. Filament has Android libraries and a glTF 2.0 loader, and its ModelViewer supports GLB loading: https://google.github.io/filament/ and https://github.com/google/filament/blob/main/android/samples/sample-gltf-viewer/src/main/java/com/google/android/filament/gltf/MainActivity.kt.
-5. Build a renderer adapter that can be used by both the gallery and floating overlay. Prototype transparent SurfaceView/TextureView composition and overlay-window behavior before replacing Canvas.
-6. Add animation playback and facial-expression mapping only after the actual exported file has passed inspection.
+If the model cannot load, show an explicit loading/error state during development; do not show the old Canvas placeholder as though it were Akane.
 
-## Device and performance target
+## Android implementation constraints
 
-Target device: OPPO CPH2477, Android 12. The 13.5 MB source file size is not a runtime-memory or GPU-performance guarantee. Profile decoded textures, GPU memory, frame pacing, battery use, and overlay stability on the real device. Add lower-quality texture/material settings if necessary.
+The current app is native Kotlin Android. Its existing ChibiCharacterView is a procedural Canvas placeholder. The app currently has no 3D rendering dependency and no bundled VRM/GLB asset.
 
-## Decision
+Google Filament is a possible Android glTF renderer, but **Filament's glTF loader is not by itself a complete VRM runtime**. VRM-specific metadata and behaviors (humanoid mapping, MToon, expressions, look-at, spring bones and license metadata) need a compatible VRM loader or a deliberate conversion/import layer. Do not assume that renaming VRM to GLB preserves these behaviors.
 
-**Vita is the first candidate to test**, not yet the final temporary character asset. It is a better visual match for the requested female anime style than generic humanoid game assets, and its VRM humanoid rig is promising. Do not commit the binary model or claim the 3D character is integrated until license metadata, rig, expressions, animation clips, GLB conversion, Android rendering and on-device performance have all been verified.
+Implementation sequence:
+1. Obtain Akane VRM 1.0 and inspect its actual embedded metadata, humanoid mapping, morph targets, spring-bone configuration, textures and license.
+2. Choose and test a VRM-capable Android rendering path on a standalone prototype before wiring it into the overlay. If using Filament, explicitly implement/validate the VRM-to-renderer bridge and MToon-equivalent materials.
+3. Add a shared renderer interface so the gallery and overlay display the same model and animation state.
+4. Wire the existing PetResponse/response synchronization to expression, viseme and animation controls.
+5. Profile memory, frame pacing, heat and battery on OPPO CPH2477 / Android 12.
+6. Only then replace the Canvas placeholder in the actual floating overlay.
 
-Fallback if Vita fails inspection: create a new female anime avatar in VRoid Studio and set/retain explicit usage terms during export. Official export supports VRM 0.x and 1.0; polygon/material/bone reduction settings are available: https://vroid.pixiv.help/hc/en-us/articles/15760756822297-I-want-to-learn-more-about-the-VRM-export-feature.
+## Relationship to final Shiranui
+
+Akane is only a temporary female anime model used to prove that the real 3D pipeline works. The final character remains Shiranui based on the original Onmyoji Arena design. Akane's appearance must not be recolored or relabeled as Shiranui. The final Shiranui asset must independently pass the visual identity gate in SHIRANUI_ANIMATION_SPEC.md and use legally usable source assets.
+
+## Previous candidate
+
+Vita (VRoid Project sample) remains an alternative if Akane's rendering or license inspection fails. Vita's exact blendshapes, spring bones, animation clips and embedded license were not verified, so it is not currently selected.
