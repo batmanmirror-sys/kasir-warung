@@ -149,10 +149,25 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            val preview = ChibiCharacterView(this, profile).apply {
-                layoutParams = LinearLayout.LayoutParams(dp(112), dp(128))
-                startIdleAnimation()
-                isClickable = false
+            val preview: View = if (profile.avatarModelId != null) {
+                TextView(this).apply {
+                    text = "3D\nVRM"
+                    textSize = 17f
+                    gravity = Gravity.CENTER
+                    setTextColor(0xFF6C3150.toInt())
+                    background = GradientDrawable(
+                        GradientDrawable.Orientation.TOP_BOTTOM,
+                        intArrayOf(0xFFFFE7F0.toInt(), 0xFFE9DDF8.toInt())
+                    ).apply { cornerRadius = dp(16).toFloat() }
+                    layoutParams = LinearLayout.LayoutParams(dp(112), dp(128))
+                    isClickable = false
+                }
+            } else {
+                ChibiCharacterView(this, profile).apply {
+                    layoutParams = LinearLayout.LayoutParams(dp(112), dp(128))
+                    startIdleAnimation()
+                    isClickable = false
+                }
             }
             val details = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -169,7 +184,7 @@ class MainActivity : Activity() {
                 setPadding(0, dp(5), 0, dp(5))
             })
             details.addView(TextView(this).apply {
-                text = "${profile.lifeStage.replaceFirstChar { it.uppercase() }} • Generasi ${profile.generation}\n${profile.personality}"
+                text = if (profile.avatarModelId != null) "Avatar anime 3D sementara • VRM\n${profile.personality}" else "${profile.lifeStage.replaceFirstChar { it.uppercase() }} • Generasi ${profile.generation}\n${profile.personality}"
                 textSize = 12f; setTextColor(0xFF665A67.toInt())
             })
             card.addView(preview)
