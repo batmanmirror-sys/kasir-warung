@@ -20,6 +20,13 @@ jobs:
         with:
           ref: chibi-pet
 
+      - name: Checkout transparent avatar SDK
+        uses: actions/checkout@v4
+        with:
+          repository: batmanmirror-sys/AIAvatar-SDK
+          ref: feature/transparent-avatar-surface
+          path: AIAvatar-SDK
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -30,6 +37,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.13"
+
+      - name: Publish SDK to local Maven repository
+        working-directory: AIAvatar-SDK
+        run: VERSION=2b1f714 ./gradlew :corelib:publishReleasePublicationToMavenLocal --no-daemon
 
       - name: Run character engine unit tests
         working-directory: ChibiPet-Android
