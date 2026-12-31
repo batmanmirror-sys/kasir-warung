@@ -33,6 +33,24 @@ class PetResponsesTest {
         assertEquals(ChibiCharacterView.Expression.HAPPY, bold.expression)
     }
 
+    @Test fun touchResponsesAndVoiceStylesFollowCharacterArchetype() {
+        val shy = CharacterProfile.starter().copy(
+            personality = "Lembut dan pemalu", traits = listOf("manis")
+        )
+        val energetic = CharacterProfile.starter().copy(
+            personality = "Agresif dan spontan", traits = listOf("berisik")
+        )
+        val elegant = CharacterProfile.shiranui()
+        assertEquals(CharacterArchetype.SHY, CharacterPersonality.resolve(shy))
+        assertEquals(CharacterArchetype.ENERGETIC, CharacterPersonality.resolve(energetic))
+        assertEquals(CharacterArchetype.ELEGANT, CharacterPersonality.resolve(elegant))
+        assertTrue(PetResponses.touch(shy).speech.isNotBlank())
+        assertTrue(PetResponses.touch(energetic).speech.isNotBlank())
+        assertTrue(CharacterPersonality.voiceStyle(shy).pitch !=
+            CharacterPersonality.voiceStyle(energetic).pitch)
+        assertTrue(CharacterPersonality.voiceStyle(elegant).speechRate > 0f)
+    }
+
     @Test fun appPickerCarriesItsActionAndInvitation() {
         val response = PetResponses.appPicker()
         assertEquals(PetAction.OPEN_APP_PICKER, response.action)
