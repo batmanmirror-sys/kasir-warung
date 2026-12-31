@@ -80,6 +80,10 @@ class MainActivity : Activity() {
         val breed = Button(this).apply { text = "Breeding / Buat keturunan"; setOnClickListener { choosePartner(false) } }
         val jogress = Button(this).apply { text = "Jogress / Gabungkan karakter"; setOnClickListener { choosePartner(true) } }
         val customize = Button(this).apply { text = "Kostumisasi warna"; setOnClickListener { showCustomization() } }
+        val movement = Button(this).apply {
+            text = "⚙ Gerakan avatar"
+            setOnClickListener { showMotionSettings() }
+        }
         val voice = Button(this).apply {
             text = "🎙 Perintah suara"
             setOnClickListener { startVoiceInput() }
@@ -110,7 +114,7 @@ class MainActivity : Activity() {
             text = "Akses notifikasi diperlukan Android untuk membaca sesi media. Izin sistem ini secara teknis juga memberi akses ke notifikasi, tetapi Chibi Pet tidak membaca atau menyimpan isi notifikasi. Aplikasi hanya mengambil status pemutaran dan judul media; tidak merekam audio. Data karakter saat ini disimpan lokal di perangkat."
             textSize = 13f; gravity = Gravity.CENTER; setPadding(0, dp(18), 0, 0)
         }
-        listOf(title, intro, galleryTitle, galleryHint, characterGallery, newCharacter, breed, jogress, customize, voice, accessibilityPermission, permission, mediaPermission, start, stop, note).forEach(layout::addView)
+        listOf(title, intro, galleryTitle, galleryHint, characterGallery, newCharacter, breed, jogress, customize, movement, voice, accessibilityPermission, permission, mediaPermission, start, stop, note).forEach(layout::addView)
         ScrollView(this).apply { addView(layout) }.also { setContentView(it) }; refreshCharacterInfo()
         if (intent.getBooleanExtra(EXTRA_START_VOICE, false)) window.decorView.post { startVoiceInput() }
     }
@@ -245,6 +249,23 @@ class MainActivity : Activity() {
                         .setPositiveButton("Mengerti", null).show()
                 }
             }.show()
+    }
+
+    private fun showMotionSettings() {
+        val prefs = getSharedPreferences("chibi_pet_motion_prefs", MODE_PRIVATE)
+        val modes = arrayOf("Diam di tempat", "Bergerak bebas", "Mengelilingi layar")
+        val values = arrayOf("stay", "wander", "orbit")
+        val selected = values.indexOf(prefs.getString("mode", "stay")).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle("Gerakan Chibi Pet")
+            .setMessage("Pilih cara karakter bergerak saat tampil mengambang. Kamu tetap bisa menyeret karakter secara manual.")
+            .setSingleChoiceItems(modes, selected) { dialog, which ->
+                prefs.edit().putString("mode", values[which]).apply()
+                sendBroadcast(Intent(PetOverlayService.ACTION_MOTION_MODE_CHANGED).setPackage(packageName))
+                dialog.dismiss()
+            }
+            .setNegativeButton("Tutup", null)
+            .show()
     }
 
     private fun showCustomization() {
