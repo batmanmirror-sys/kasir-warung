@@ -101,6 +101,10 @@ class MainActivity : Activity() {
             text = "Aktifkan akses status musik"
             setOnClickListener { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
         }
+        val mediaTitleSettings = Button(this).apply {
+            text = "♫ Aplikasi untuk info judul musik"
+            setOnClickListener { showMediaTitleSettings() }
+        }
         val start = Button(this).apply {
             text = "Tampilkan Chibi Pet"
             setOnClickListener { if (Settings.canDrawOverlays(this@MainActivity)) startPet()
@@ -114,7 +118,7 @@ class MainActivity : Activity() {
             text = "Akses notifikasi diperlukan Android untuk membaca sesi media. Izin sistem ini secara teknis juga memberi akses ke notifikasi, tetapi Chibi Pet tidak membaca atau menyimpan isi notifikasi. Aplikasi hanya mengambil status pemutaran dan judul media; tidak merekam audio. Data karakter saat ini disimpan lokal di perangkat."
             textSize = 13f; gravity = Gravity.CENTER; setPadding(0, dp(18), 0, 0)
         }
-        listOf(title, intro, galleryTitle, galleryHint, characterGallery, newCharacter, breed, jogress, customize, movement, voice, accessibilityPermission, permission, mediaPermission, start, stop, note).forEach(layout::addView)
+        listOf(title, intro, galleryTitle, galleryHint, characterGallery, newCharacter, breed, jogress, customize, movement, voice, accessibilityPermission, permission, mediaPermission, mediaTitleSettings, start, stop, note).forEach(layout::addView)
         ScrollView(this).apply { addView(layout) }.also { setContentView(it) }; refreshCharacterInfo()
         if (intent.getBooleanExtra(EXTRA_START_VOICE, false)) window.decorView.post { startVoiceInput() }
     }
@@ -249,6 +253,36 @@ class MainActivity : Activity() {
                         .setPositiveButton("Mengerti", null).show()
                 }
             }.show()
+    }
+
+    private fun showMediaTitleSettings() {
+        val prefs = getSharedPreferences("chibi_pet_media_title_prefs", MODE_PRIVATE)
+        val allowed = prefs.getStringSet("allowed_packages", emptySet()).orEmpty().toMutableSet()
+        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val apps = packageManager.queryIntentActivities(launcher, 0)
+            .filter { it.activityInfo.packageName != packageName }
+            .distinctBy { it.activityInfo.packageName }
+            .sortedBy { it.loadLabel(packageManager).toString().lowercase(Locale.ROOT) }
+        if (apps.isEmpty()) {
+            AlertDialog.Builder(this).setMessage("Tidak ada aplikasi yang bisa dipilih.")
+                .setPositiveButton("Tutup", null).show()
+            return
+        }
+        val labels = apps.map { it.loadLabel(packageManager).toString() }.toTypedArray()
+        val selected = apps.map { it.activityInfo.packageName in allowed }.toBooleanArray()
+        AlertDialog.Builder(this)
+            .setTitle("Info judul musik")
+            .setMessage("Pilih aplikasi yang boleh menampilkan judul di bawah karakter. Contohnya YouTube ReVanced.")
+            .setMultiChoiceItems(labels, selected) { _, which, checked ->
+                val pkg = apps[which].activityInfo.packageName
+                if (checked) allowed.add(pkg) else allowed.remove(pkg)
+            }
+            .setPositiveButton("Simpan") { _, _ ->
+                prefs.edit().putStringSet("allowed_packages", allowed.toSet()).apply()
+                sendBroadcast(Intent("com.chibipet.MEDIA_TITLE_FILTER_CHANGED").setPackage(packageName))
+            }
+            .setNegativeButton("Batal", null)
+            .show()
     }
 
     private fun showMotionSettings() {
