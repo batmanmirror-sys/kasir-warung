@@ -13,36 +13,46 @@ data class PetResponse(
 
 object PetResponses {
     fun touch(profile: CharacterProfile? = null): PetResponse {
-        val personality = profile?.personality.orEmpty().lowercase()
-        val lines = when {
-            "pemalu" in personality || "lembut" in personality -> listOf(
+        val archetype = profile?.let(CharacterPersonality::resolve) ?: CharacterArchetype.CURIOUS
+        val lines = when (archetype) {
+            CharacterArchetype.SHY -> listOf(
                 "E-eh, kamu menyentuhku? Hehe…",
                 "Aku di sini kok. Temani aku sebentar, ya.",
                 "Hihi, jadi malu kalau diperhatikan terus."
             )
-            "serius" in personality || "cuek" in personality -> listOf(
+            CharacterArchetype.COOL -> listOf(
                 "Hm? Ada apa? Aku siap menemanimu.",
                 "Aku di sini. Ada yang ingin kamu lakukan?",
                 "Heh, jangan kira aku tidak memperhatikanmu."
             )
-            "agresif" in personality || "spontan" in personality -> listOf(
+            CharacterArchetype.ENERGETIC -> listOf(
                 "Heh! Siap! Ada apa?!",
                 "Wah! Kaget aku! Mau bertualang?",
                 "Ayo! Aku siap melakukan sesuatu!"
             )
-            "anggun" in personality || "jahil" in personality -> listOf(
+            CharacterArchetype.ELEGANT -> listOf(
                 "Hmm? Sedang mencariku, ya?",
                 "Hehe, ingin menarik perhatianku rupanya.",
                 "Aku di sini, jangan sungkan menyapaku."
             )
-            else -> listOf(
-                "Hehe, geli! Jangan tiba-tiba begitu dong~",
-                "Iya, iya, aku di sini menemanimu! ♡",
-                "Hihi, kamu mau mengajakku bermain?",
-                "Senang kamu datang lagi!"
+            CharacterArchetype.WARM -> listOf(
+                "Hai! Senang kamu menyapaku lagi.",
+                "Aku di sini menemanimu. Ada cerita hari ini?",
+                "Hehe, sentuhan kecil darimu bikin aku senang."
+            )
+            CharacterArchetype.CURIOUS -> listOf(
+                "Oh? Ada sesuatu yang ingin kamu tunjukkan?",
+                "Aku penasaran, hari ini kita mau apa?",
+                "Hehe, kamu memanggilku? Aku siap!"
             )
         }
-        return PetResponse(lines.random(), ChibiCharacterView.Expression.HAPPY,
+        val expression = when (archetype) {
+            CharacterArchetype.COOL -> ChibiCharacterView.Expression.SURPRISED
+            CharacterArchetype.SHY, CharacterArchetype.ELEGANT,
+            CharacterArchetype.WARM, CharacterArchetype.ENERGETIC,
+            CharacterArchetype.CURIOUS -> ChibiCharacterView.Expression.HAPPY
+        }
+        return PetResponse(lines.random(), expression,
             ChibiCharacterView.Expression.IDLE, priority = 2)
     }
 
