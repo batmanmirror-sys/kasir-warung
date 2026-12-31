@@ -111,3 +111,17 @@ The previous configuration used compileSdk 35 with SDK 0.1.6 / Filament 1.81. Th
 ## Honest status
 
 Bibi's actual binary structure and embedded metadata were inspected from a public mirror. Bibi is now registered in the Android catalog and temporary roster, but the actual VRM binary is not committed to the Chibi Pet repository and the configured direct download URL is not verified. Momoka is source-documented but its binary has not been retrieved. The previous compileSdk blocker is resolved at the dependency metadata stage by commit `dae3e61`. CI then exposed SDK API mismatches; those were patched in commits `3b8ca70` and `97375cb`. Latest CI run `52933975879` is still in progress at unit-test compilation; APK output has not been confirmed. The Bibi binary remains uncommitted: a 17,936,516-byte binary was inspected from a public mirror (Git blob SHA `d0bb178b8acb517d7bef936730df08cb5fbedf3e`), but transferring the 24.3 MB base64 payload into the project failed. The direct handy.moe download endpoint was identified from its download link, but external fetch attempts in this environment failed; that does not prove the endpoint itself is offline. Neither candidate has been rendered or tested on the target phone.
+
+
+## 5. Update — 2026-12-31 (supersedes earlier status notes above)
+
+- Bibi is registered in the app catalog and selected for new installations. The VRM binary itself is still downloaded from the external handy.moe endpoint; it is **not** bundled in this repository.
+- The app now bundles the ChatVRM `idle_loop.vrma` animation as Base64 text at `app/src/main/assets/animations/idle_loop.vrma.b64`, then decodes it into private app storage and passes it to `AvatarController.setVrmaIdleAnimationFromFile()` after the model reaches `AvatarState.Ready`.
+- The source animation was inspected from pixiv/ChatVRM. It is a GLB-based VRMC_vrm_animation asset, 157,664 bytes, one animation with 28 channels and humanoid tracks including shoulders, upper/lower arms, hands, torso, legs, neck and head. Upstream file SHA: `26b28f4e4227c48eecdd29d25e3dc6f4c6ac3844`.
+- The animation source repository is MIT-licensed (Copyright (c) 2023 pixiv Inc.). Attribution and license text are recorded in the root `THIRD_PARTY_NOTICES.md`.
+- The SDK idle API starts the looping idle when `setVrmaIdleAnimationFromFile()` succeeds. This should replace the default rest/T-pose with a body idle, but the visual result on the target phone is **not yet device-verified**.
+- A previous fake dance that rotated/bounced the entire 3D SurfaceView was removed for the VRM path. A real dance/greeting gesture pack has not yet been integrated.
+- Download progress reporting was added to the model downloader.
+- SurfaceView media-overlay ordering was adjusted, but this alone is **not a verified fix** for the black background. The SDK renderer still creates an opaque UiHelper and a Skybox; a complete Filament translucent setup (UiHelper.isOpaque=false, View.BlendMode.TRANSLUCENT, no skybox, and renderer clear options with alpha) still needs an SDK-level integration and target-device validation.
+- CI run `52938530168` for commit `5fae55a` completed successfully: character engine unit tests, debug APK build, and artifact upload all passed. Artifact ID `18317664798`, name `ChibiPet-debug-apk`, size 34,483,162 bytes, expires 2027-03-31.
+- Successful CI confirms compilation and packaging only. It does not prove that the idle clip visibly lowers Bibi's arms or that transparency works on the OPPO device.
