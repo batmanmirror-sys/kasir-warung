@@ -84,10 +84,10 @@ The exact download URLs were identified from the source page, but the binary dow
 Project files inspected:
 - `app/build.gradle.kts`: dependency `io.github.hufeiya:corelib:0.1.6`, minSdk 29, compileSdk 35.
 - `PetOverlayService.kt`: creates `AvatarSurfaceView`, downloads a selected model via `AvatarModelCatalog`, calls `loadModelFromFile`, and enables breath/spring-bone behavior.
-- `AvatarModelCatalog.kt`: currently only registers Mint Akane and Nilla.
+- `AvatarModelCatalog.kt`: registers Mint Akane, Nilla, and Bibi; Bibi's direct download endpoint is still unverified.
 - `ChibiCharacterView.kt`: is a separate Canvas-drawn placeholder path for non-VRM profiles.
 
-The AIAvatar SDK's public API documents:
+The current branch has now registered Bibi in `AvatarModelCatalog.kt`, added `CharacterProfile.bibi()`, and added Bibi to the temporary roster in `CharacterRepository.kt`. New installations currently select Bibi as the active temporary model. This is a code registration only: the catalog points to the handy.moe direct URL, whose reachability has not been verified, and the actual VRM binary is not stored in this repository. Therefore first launch/download can still fail until the binary is committed or its URL is independently verified.\n\nThe AIAvatar SDK's public API documents:
 - VRM/GLB loading from local files;
 - expression discovery and `setExpression`;
 - VRMA file loading/playback;
@@ -97,7 +97,7 @@ This means the model formats are a reasonable match for the renderer already wir
 
 ### Build blocker
 
-The current project is configured with compileSdk 35, while the SDK 0.1.6 release notes describe a move to Filament 1.81. The latest known CI run failed because the dependency requires a newer compile SDK than the project currently uses. Resolve and verify the build-tool / compileSdk compatibility before treating any model integration as complete.
+The current project is configured with compileSdk 35, while the SDK 0.1.6 release notes describe a move to Filament 1.81. The latest CI run (52933295903, commit `c5e8325`) fails at `:app:checkDebugAarMetadata` before unit tests or APK compilation can proceed: all four Filament 1.81.0 Android artifacts require compileSdk 37, while the project uses compileSdk 35 and AGP 8.13.2 officially recommends at most API 36. The `Run character engine unit tests` step is the first Gradle task invocation and fails during Android project configuration; the APK build and artifact upload are skipped. Do not simply set compileSdk 37 while retaining AGP 8.13.2. Select a compatible AGP/Gradle/Kotlin combination or a compatible renderer dependency, then rerun tests and APK build. Resolve and verify the build-tool / compileSdk compatibility before treating any model integration as complete.
 
 ## 4. Next acceptance steps
 
@@ -110,4 +110,4 @@ The current project is configured with compileSdk 35, while the SDK 0.1.6 releas
 
 ## Honest status
 
-Bibi's actual binary structure and embedded metadata were inspected from a public mirror, but it has not been committed as an asset file. Momoka is source-documented but its binary has not been retrieved. Neither has been added to the app's model catalog or verified on the target phone.
+Bibi's actual binary structure and embedded metadata were inspected from a public mirror. Bibi is now registered in the Android catalog and temporary roster, but the actual VRM binary is not committed to the Chibi Pet repository and the configured direct download URL is not verified. Momoka is source-documented but its binary has not been retrieved. The latest CI run fails at Android AAR metadata validation because Filament 1.81.0 requires compileSdk 37; no APK was built or uploaded. Neither candidate has been rendered or tested on the target phone.
