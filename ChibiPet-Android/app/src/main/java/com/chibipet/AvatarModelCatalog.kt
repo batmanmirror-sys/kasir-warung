@@ -24,6 +24,12 @@ object AvatarModelCatalog {
             id = "nilla",
             fileName = "nilla-vrm1.vrm",
             downloadUrl = "https://mint.gg/paper-files/dec505/nilla-vrm1.vrm"
+        ),
+        // Bibi: VRoid Project CC0 sample model; VRM 0.x binary inspected before registration.
+        "bibi" to Model(
+            id = "bibi",
+            fileName = "bibi-vrm0.vrm",
+            downloadUrl = "https://handy.moe/3d/files/bibi.vrm"
         )
     )
 
