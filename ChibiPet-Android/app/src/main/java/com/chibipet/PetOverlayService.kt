@@ -450,10 +450,19 @@ class PetOverlayService : Service() {
                     view.controller.setBreathEnabled(true)
                     view.controller.setSpringBoneEnabled(true)
                     view.controller.setExpressionTransitionDuration(250L)
-                    // Temporarily keep external VRMA playback disabled.
-                    // The SDK renderer still uses an opaque UiHelper by default;
-                    // fix and validate its Filament surface lifecycle before
-                    // enabling a native animation pipeline on the device again.
+                    // Install a looping VRMA idle clip so humanoid models do not
+                    // remain in their bind/T-pose. Keep a built-in clip as fallback.
+                    val idleReady = runCatching {
+                        view.controller.setVrmaIdleAnimationFromFile(
+                            prepareIdleAnimationFile().absolutePath
+                        )
+                    }.onFailure { error ->
+                        Log.e(TAG, "Unable to install VRMA idle animation.", error)
+                    }.getOrDefault(false)
+                    if (!idleReady && builtInAnimationCount > 0) {
+                        view.controller.playAnimation(0, true)
+                    }
+                    Log.i(TAG, "Avatar idle animation ready: vrma=$idleReady, builtIn=$builtInAnimationCount")
                     startBlinkLoop(view)
                     showBubble("Hai! Aku ${profile.name} ♡")
                 }
