@@ -17,8 +17,7 @@ object CharacterPersonality {
         val description = (profile.personality + " " + profile.traits.joinToString(" "))
             .lowercase(Locale.ROOT)
         return when {
-            hasAny(description, "pemalu", "malu", "lembut", "manis", "pendiam") ->
-                CharacterArchetype.SHY
+            hasAny(description, "pemalu", "malu", "pendiam") -> CharacterArchetype.SHY
             hasAny(description, "agresif", "spontan", "berisik", "berani", "semangat") ->
                 CharacterArchetype.ENERGETIC
             hasAny(description, "serius", "cuek", "tenang", "dingin", "disiplin") ->
@@ -27,6 +26,7 @@ object CharacterPersonality {
                 CharacterArchetype.ELEGANT
             hasAny(description, "ceria", "hangat", "ramah", "penyayang") ->
                 CharacterArchetype.WARM
+            hasAny(description, "lembut", "manis") -> CharacterArchetype.SHY
             else -> CharacterArchetype.CURIOUS
         }
     }
