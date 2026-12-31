@@ -572,7 +572,6 @@ class PetOverlayService : Service() {
                         if (pet != null) pet.setExpression(response.restingExpression)
                         else setVrmExpression(response.restingExpression)
                         avatar3d?.controller?.setBreathSpeaking(false)
-                        avatar3d?.controller?.clearAllExpressions()
                     }
                 }
             }
