@@ -66,7 +66,7 @@ class PetOverlayService : Service() {
             val point = if (motionMode == "orbit") {
                 val l=minX.toFloat(); val top=minY.toFloat(); val r=maxX.toFloat(); val b=maxY.toFloat()
                 val w=(r-l).coerceAtLeast(1f); val h=(b-top).coerceAtLeast(1f)
-                val perimeter=2f*(w+h); val d=(t*dp(75))%perimeter
+                val perimeter=2f*(w+h); val d=(t*dp(42))%perimeter
                 when {
                     d<w -> Pair(l+d,top)
                     d<w+h -> Pair(r,top+d-w)
@@ -79,7 +79,7 @@ class PetOverlayService : Service() {
                 val left = minX.toFloat()
                 val right = maxX.toFloat()
                 val width = (right - left).coerceAtLeast(1f)
-                val travel = (t * dp(82).toFloat()) % (2f * width)
+                val travel = (t * dp(42).toFloat()) % (2f * width)
                 val movingRight = travel <= width
                 val x = if (movingRight) left + travel else right - (travel - width)
                 val centerY = ((minY + maxY) / 2f).toFloat()
@@ -90,7 +90,7 @@ class PetOverlayService : Service() {
             // Flip only the character, never the speech bubble or overlay container.
             if (motionMode == "wander") {
                 val width = (maxX - minX).coerceAtLeast(1).toFloat()
-                val travel = (t * dp(82).toFloat()) % (2f * width)
+                val travel = (t * dp(42).toFloat()) % (2f * width)
                 val movingRight = travel <= width
                 (character as? View ?: avatar3d)?.scaleX = if (movingRight) 1f else -1f
             }
@@ -453,11 +453,10 @@ class PetOverlayService : Service() {
 
     private fun applyMotionAnimation(view: AvatarSurfaceView): Boolean {
         return runCatching {
-            val animationFile = if (motionMode == "wander") {
-                prepareWalkAnimationFile()
-            } else {
-                prepareIdleAnimationFile()
-            }
+            // Use the humanoid walk cycle in every motion mode:
+            // stay = walk in place, wander/orbit = walk while the overlay travels.
+            // The idle clip is only a gentle sway and makes moving modes look like sliding.
+            val animationFile = prepareWalkAnimationFile()
             val ready = view.controller.setVrmaIdleAnimationFromFile(animationFile.absolutePath)
             if (ready) {
                 Log.i(TAG, "Avatar motion clip installed: mode=$motionMode, file=${animationFile.name}")
