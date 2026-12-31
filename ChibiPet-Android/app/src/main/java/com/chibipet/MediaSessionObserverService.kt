@@ -68,9 +68,12 @@ class MediaSessionObserverService : NotificationListenerService() {
         } catch (_: SecurityException) {
             emptyList()
         }
+        val allowedPackages = getSharedPreferences("chibi_pet_media_title_prefs", MODE_PRIVATE)
+            .getStringSet("allowed_packages", emptySet()).orEmpty()
         val selected = sessions.firstOrNull {
-            it.playbackState?.state == PlaybackState.STATE_PLAYING
-        } ?: sessions.firstOrNull()
+            it.packageName in allowedPackages &&
+                it.playbackState?.state == PlaybackState.STATE_PLAYING
+        } ?: sessions.firstOrNull { it.packageName in allowedPackages }
         if (selected !== activeController) {
             activeController?.unregisterCallback(callback)
             activeController = selected
@@ -81,17 +84,19 @@ class MediaSessionObserverService : NotificationListenerService() {
 
     private fun publishState(state: PlaybackState?) {
         val title = activeController?.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)
-        publish(state?.state == PlaybackState.STATE_PLAYING, title)
+        publish(state?.state == PlaybackState.STATE_PLAYING, title, activeController?.packageName)
     }
 
-    private fun publish(playing: Boolean, title: String?) {
+    private fun publish(playing: Boolean, title: String?, sourcePackage: String?) {
         sendBroadcast(Intent(ACTION_MEDIA_STATE).setPackage(packageName).apply {
             putExtra(EXTRA_PLAYING, playing)
             putExtra(EXTRA_TITLE, title)
+            putExtra(EXTRA_PACKAGE, sourcePackage)
         })
     }
 
     companion object {
+        const val EXTRA_PACKAGE = "source_package"
         const val ACTION_MEDIA_STATE = "com.chibipet.MEDIA_STATE"
         const val EXTRA_PLAYING = "playing"
         const val EXTRA_TITLE = "title"
