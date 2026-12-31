@@ -244,7 +244,7 @@ class PetOverlayService : Service() {
         val sourcePackage = intent.getStringExtra(MediaSessionObserverService.EXTRA_PACKAGE)
         val allowedPackages = getSharedPreferences("chibi_pet_media_title_prefs", Context.MODE_PRIVATE)
             .getStringSet("allowed_packages", emptySet()).orEmpty()
-        val showTitle = playing && !title.isNullOrBlank() && sourcePackage in allowedPackages
+        val showTitle = playing && !title.isNullOrBlank() && sourcePackage != null && sourcePackage in allowedPackages
         mediaTitleView?.apply {
             text = title.orEmpty()
             visibility = if (showTitle) View.VISIBLE else View.GONE
