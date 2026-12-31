@@ -34,7 +34,7 @@ Mint states that these avatars may be edited, shared and used commercially witho
 
 ## Important limitations — not yet verified
 
-1. **No successful build has been recorded for these commits yet.** The new GitHub Actions workflow is present, but no workflow run result is available in the current check.
+1. **Build validation is still pending.** The first CI attempt stopped before compilation because the existing workflow pinned Gradle 8.7 while Android Gradle Plugin 8.13.2 requires Gradle 8.13. The existing APK workflow has now been updated to Gradle 8.13; a fresh test/build run is required before treating this integration as compiling.
 2. The direct Mint download URLs have not been successfully downloaded and inspected in the development environment. The app will attempt the download at runtime; verify the URLs and response on the actual device.
 3. Transparent SurfaceView composition inside an Android application overlay has not been visually verified. Confirm the model appears without an opaque rectangle and that the speech bubble remains above it.
 4. Akane/Nilla expression names and VRM metadata are based on the published source description. Inspect actual model metadata and test blink, happy/sad/surprised and mouth shapes.
