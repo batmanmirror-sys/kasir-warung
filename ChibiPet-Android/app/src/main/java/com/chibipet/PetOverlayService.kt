@@ -59,6 +59,7 @@ class PetOverlayService : Service() {
                     if (active.avatarModelId != displayedAvatarModelId) {
                         if (active.avatarModelId != null && avatar3d != null) {
                             displayedAvatarModelId = active.avatarModelId
+                            avatar3d!!.controller.clearModel()
                             loadTemporaryAvatar(active, avatar3d!!)
                         } else recreatePet()
                     } else character?.updateProfile(active)
@@ -274,7 +275,8 @@ class PetOverlayService : Service() {
         file: java.io.File,
         attempt: Int
     ) {
-        if (avatar3d !== view || !view.isAttachedToWindow) return
+        if (avatar3d !== view || !view.isAttachedToWindow ||
+            profile.avatarModelId != displayedAvatarModelId) return
         if (!view.controller.rendererAttached.value) {
             if (attempt >= 40) {
                 showBubble("Renderer 3D belum siap. Coba tampilkan ulang Chibi Pet.")
