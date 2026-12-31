@@ -129,7 +129,7 @@ class PetOverlayService : Service() {
     private var speechOutput: TextToSpeech? = null
     private var lastTouchResponseAt = 0L
     private var speechReady = false
-    private var pendingSpeechText: String? = null
+    private var pendingSpeechResponse: PetResponse? = null
     private lateinit var params: WindowManager.LayoutParams
 
     private val eventReceiver = object : BroadcastReceiver() {
@@ -144,6 +144,7 @@ class PetOverlayService : Service() {
                 }
                 ACTION_CHARACTER_CHANGED -> {
                     responseSequence++
+                    pendingSpeechResponse = null
                     speechOutput?.stop()
                     val active = characters.active()
                     if (active.avatarModelId != displayedAvatarModelId) {
@@ -203,14 +204,11 @@ class PetOverlayService : Service() {
                     tts.setPitch(1.32f)
                     tts.setSpeechRate(0.91f)
                     Log.i(TAG, "TTS ready; language=" + tts.voice?.locale)
-                    pendingSpeechText?.let { pending ->
-                        pendingSpeechText = null
-                        speechOutput?.speak(
-                            pending,
-                            TextToSpeech.QUEUE_FLUSH,
-                            null,
-                            "chibi_pending_${android.os.SystemClock.uptimeMillis()}"
-                        )
+                    // Replay the complete response transaction once TTS is ready.
+                    // This keeps the first tap's speech, expression, and mouth state in sync.
+                    pendingSpeechResponse?.let { pending ->
+                        pendingSpeechResponse = null
+                        dispatchResponse(pending)
                     }
                 } else {
                     Log.w(TAG, "No usable TTS language installed on this device.")
@@ -720,17 +718,18 @@ class PetOverlayService : Service() {
     /** Applies speech, facial expression, and reaction as one response transaction. */
     private fun dispatchResponse(response: PetResponse) {
         val pet = character
+        val sequence = ++responseSequence
         if (pet != null) pet.playReaction(response.expression) else setVrmExpression(response.expression)
         showBubble(response.speech)
         if (response.speech.isBlank()) return
         if (!speechReady) {
-            // TTS initialization is asynchronous; retain the latest response
-            // instead of silently dropping the first interaction after startup.
-            pendingSpeechText = response.speech
+            // TTS initialization is asynchronous. Keep the whole latest response,
+            // not just its text, so the first interaction gets the same synchronized
+            // expression and speaking animation when the engine becomes ready.
+            pendingSpeechResponse = response
             return
         }
 
-        val sequence = ++responseSequence
         val utteranceId = "chibi_response_$sequence"
         val voiceStyle = CharacterPersonality.voiceStyle(characters.active())
         speechOutput?.setPitch(voiceStyle.pitch)
@@ -773,6 +772,7 @@ class PetOverlayService : Service() {
         overlayWatchdog.removeCallbacks(overlayWatchdogRunnable)
         motionHandler.removeCallbacks(motionRunnable)
         stopDance(); stopBlinkLoop(); bubble?.removeCallbacks(hideBubble)
+        pendingSpeechResponse = null
         speechOutput?.stop()
         speechOutput?.shutdown()
         speechOutput = null
