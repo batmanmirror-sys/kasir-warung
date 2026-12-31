@@ -29,6 +29,7 @@ import android.widget.TextView
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import com.neethu.corelib.AvatarSurfaceView
+import com.neethu.corelib.AvatarConfig
 import com.neethu.corelib.AvatarState
 import java.util.Locale
 
@@ -178,7 +179,10 @@ class PetOverlayService : Service() {
         val active = characters.active()
         val pet: View
         if (active.avatarModelId != null) {
-            val surface = AvatarSurfaceView(this).apply {
+            val surface = AvatarSurfaceView(
+                this,
+                config = AvatarConfig(backgroundColor = floatArrayOf(0f, 0f, 0f, 0f))
+            ).apply {
                 setBackgroundColor(Color.TRANSPARENT)
                 holder.setFormat(PixelFormat.TRANSLUCENT)
                 val owner = OverlayAvatarLifecycleOwner()
