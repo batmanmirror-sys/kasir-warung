@@ -12,10 +12,6 @@ import android.content.IntentFilter
 import android.graphics.PixelFormat
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
-import android.content.pm.ApplicationInfo
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.os.Build
 import android.os.IBinder
 import android.os.Handler
@@ -45,7 +41,6 @@ class PetOverlayService : Service() {
     private lateinit var windowManager: WindowManager
     private lateinit var characters: CharacterRepository
     private var petView: View? = null
-    private var appPickerView: View? = null
     private var bubble: TextView? = null
     private var mediaTitleView: TextView? = null
     private var character: ChibiCharacterView? = null
@@ -380,14 +375,13 @@ class PetOverlayService : Service() {
             x=savedPosition.getInt(KEY_POSITION_X,dp(12)).coerceIn(0,(metrics.widthPixels-width).coerceAtLeast(0))
             y=savedPosition.getInt(KEY_POSITION_Y,dp(110)).coerceIn(0,(metrics.heightPixels-height).coerceAtLeast(0))
         }
-        var downX=0f; var downY=0f; var startX=0; var startY=0; var moved=false; var downAt=0L
+        var downX=0f; var downY=0f; var startX=0; var startY=0; var moved=false
         val overlayTouchListener = View.OnTouchListener { _, event ->
             when(event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     motionHandler.removeCallbacks(motionRunnable)
                     downX=event.rawX; downY=event.rawY
                     startX=params.x; startY=params.y; moved=false
-                    downAt=android.os.SystemClock.uptimeMillis()
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -407,7 +401,7 @@ class PetOverlayService : Service() {
                             .putInt(KEY_POSITION_X, params.x)
                             .putInt(KEY_POSITION_Y, params.y)
                             .apply()
-                    } else if (android.os.SystemClock.uptimeMillis() - downAt < LONG_PRESS_IGNORE_MS) handlePetTap()
+                    }
                     if (motionMode != "stay") restartMotion()
                     true
                 }
@@ -419,7 +413,7 @@ class PetOverlayService : Service() {
             }
         }
         // The root intercepts every gesture before the 3D SurfaceView receives it.
-        // This makes drag move the floating window and tap trigger the pet actions.
+        // This keeps dragging independent from the avatar renderer.
         root.isClickable = true
         root.isFocusable = true
         root.setOnTouchListener(overlayTouchListener)
@@ -678,162 +672,6 @@ class PetOverlayService : Service() {
         bubble?.apply { text=message; visibility=View.VISIBLE; removeCallbacks(hideBubble); postDelayed(hideBubble,3200) }
     }
     private val hideBubble=Runnable { bubble?.visibility=View.GONE }
-    private fun handlePetTap() {
-        // App launching is a direct-touch action: do not wait for TTS or the
-        // double-tap window, and do not speak/show a character response here.
-        responseSequence++
-        pendingSpeechText = null
-        // Keep the tap path independent from TTS and the 3D renderer.
-        showAppPicker()
-    }
-
-    private fun showAppPicker() {
-        if (appPickerView != null) { closeAppPicker(); return }
-
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = GradientDrawable().apply {
-                setColor(Color.WHITE); cornerRadius = dp(20).toFloat()
-                setStroke(dp(1), 0xFFEBC9D9.toInt())
-            }
-        }
-        root.addView(TextView(this).apply {
-            text = "Pilih aplikasi"
-            textSize = 18f; setTextColor(0xFF6C3150.toInt())
-            setPadding(dp(4), dp(2), dp(4), dp(4))
-        })
-        root.addView(TextView(this).apply {
-            text = "Daftar sedang dimuat…"
-            textSize = 12f; setTextColor(0xFF776875.toInt())
-            setPadding(dp(4), 0, dp(4), dp(8))
-        })
-        val scroll = ScrollView(this)
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        list.addView(TextView(this).apply {
-            text = "Memuat aplikasi…"
-            textSize = 13f; setTextColor(0xFF665A67.toInt())
-            setPadding(dp(8), dp(14), dp(8), dp(14))
-        })
-        scroll.addView(list)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, dp(270)))
-        root.addView(TextView(this).apply {
-            text = "Tutup"
-            gravity = Gravity.CENTER; textSize = 13f
-            setTextColor(0xFFC04478.toInt()); setPadding(dp(8), dp(10), dp(8), dp(4))
-            setOnClickListener { closeAppPicker() }
-        })
-
-        val metrics = resources.displayMetrics
-        val panelParams = WindowManager.LayoutParams(
-            minOf(dp(300), metrics.widthPixels - dp(32)), WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.CENTER
-            x = 0; y = 0
-            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
-        }
-        root.setOnTouchListener { _, event ->
-            if (event.action == MotionEvent.ACTION_OUTSIDE) { closeAppPicker(); true } else false
-        }
-        try {
-            windowManager.addView(root, panelParams)
-            appPickerView = root
-        } catch (error: Exception) {
-            appPickerView = null
-            Log.e(TAG, "Unable to show app picker overlay.", error)
-            showBubble("Panel aplikasi belum bisa dibuka.")
-            return
-        }
-
-        // Package queries, labels and icon decoding can be slow. Keep all of them
-        // off the main thread so the pet renderer and touch handling stay responsive.
-        data class PreparedApp(
-            val info: ApplicationInfo,
-            val label: String,
-            val launchIntent: Intent,
-            val icon: android.graphics.drawable.Drawable?
-        )
-        Thread({
-            val prepared = try {
-                val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-                packageManager.queryIntentActivities(launcher, 0)
-                    .mapNotNull { resolve ->
-                        val info = resolve.activityInfo?.applicationInfo ?: return@mapNotNull null
-                        if (info.packageName == packageName ||
-                            AppSafetyPolicy.isFinancialOrSensitivePackage(info.packageName)) return@mapNotNull null
-                        val launchIntent = packageManager.getLaunchIntentForPackage(info.packageName)
-                            ?: return@mapNotNull null
-                        val label = resolve.loadLabel(packageManager).toString()
-                        val icon = runCatching { packageManager.getApplicationIcon(info) }.getOrNull()
-                        PreparedApp(info, label, launchIntent, icon)
-                    }
-                    .distinctBy { it.info.packageName }
-                    .sortedWith(compareByDescending<PreparedApp> {
-                        it.info.category == ApplicationInfo.CATEGORY_GAME
-                    }.thenBy { it.label.lowercase(Locale.ROOT) })
-            } catch (error: Exception) {
-                Log.e(TAG, "Unable to load app picker entries.", error)
-                emptyList()
-            }
-
-            Handler(Looper.getMainLooper()).post {
-                if (appPickerView !== root || !root.isAttachedToWindow) return@post
-                list.removeAllViews()
-                if (prepared.isEmpty()) {
-                    list.addView(TextView(this).apply {
-                        text = "Belum ada aplikasi yang bisa ditampilkan."
-                        textSize = 13f; setTextColor(0xFF665A67.toInt())
-                        setPadding(dp(8), dp(14), dp(8), dp(14))
-                    })
-                } else {
-                    prepared.forEach { app ->
-                        val row = LinearLayout(this).apply {
-                            orientation = LinearLayout.HORIZONTAL
-                            gravity = Gravity.CENTER_VERTICAL
-                            setPadding(dp(8), dp(8), dp(8), dp(8))
-                            isClickable = true; isFocusable = true
-                            background = android.util.TypedValue().let {
-                                val out = android.util.TypedValue()
-                                theme.resolveAttribute(android.R.attr.selectableItemBackground, out, true)
-                                getDrawable(out.resourceId)
-                            }
-                            setOnClickListener {
-                                closeAppPicker()
-                                try {
-                                    app.launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    startActivity(app.launchIntent)
-                                    dispatchResponse(PetResponses.appLaunched(app.label))
-                                } catch (_: Exception) {
-                                    dispatchResponse(PetResponses.appLaunchFailed(app.label))
-                                }
-                            }
-                        }
-                        val icon = ImageView(this).apply {
-                            setImageDrawable(app.icon)
-                            layoutParams = LinearLayout.LayoutParams(dp(38), dp(38))
-                        }
-                        row.addView(icon)
-                        row.addView(TextView(this).apply {
-                            text = app.label + if (app.info.category == ApplicationInfo.CATEGORY_GAME) "  ·  Game" else ""
-                            textSize = 14f; setTextColor(0xFF382638.toInt())
-                            setPadding(dp(12), 0, dp(4), 0)
-                        }, LinearLayout.LayoutParams(0, -2, 1f))
-                        list.addView(row)
-                    }
-                }
-            }
-        }, "ChibiAppPickerLoader").start()
-    }
-
-    private fun closeAppPicker() {
-        val panel = appPickerView ?: return
-        try { windowManager.removeView(panel) } catch (_: Exception) {}
-        appPickerView = null
-    }
-
     private fun openVoiceAssistant() {
         val launch = Intent(this, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -900,7 +738,7 @@ class PetOverlayService : Service() {
         Log.w(TAG, "Foreground overlay service is being destroyed.")
         overlayWatchdog.removeCallbacks(overlayWatchdogRunnable)
         motionHandler.removeCallbacks(motionRunnable)
-        stopDance(); stopBlinkLoop(); closeAppPicker(); bubble?.removeCallbacks(hideBubble)
+        stopDance(); stopBlinkLoop(); bubble?.removeCallbacks(hideBubble)
         speechOutput?.stop()
         speechOutput?.shutdown()
         speechOutput = null
@@ -938,6 +776,5 @@ class PetOverlayService : Service() {
         private const val POSITION_PREFS = "chibi_pet_overlay_position_v1"
         private const val KEY_POSITION_X = "x"
         private const val KEY_POSITION_Y = "y"
-        private const val LONG_PRESS_IGNORE_MS = 550L
     }
 }
