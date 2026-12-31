@@ -732,6 +732,9 @@ class PetOverlayService : Service() {
 
         val sequence = ++responseSequence
         val utteranceId = "chibi_response_$sequence"
+        val voiceStyle = CharacterPersonality.voiceStyle(characters.active())
+        speechOutput?.setPitch(voiceStyle.pitch)
+        speechOutput?.setSpeechRate(voiceStyle.speechRate)
         speechOutput?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {
                 petView?.post {
