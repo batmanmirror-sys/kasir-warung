@@ -30,11 +30,11 @@ Mint states that these avatars may be edited, shared and used commercially witho
 - The floating overlay now creates a transparent AvatarSurfaceView for Akane/Nilla. It does not substitute the old Canvas drawing if download or model loading fails.
 - TTS response events are connected to the VRM expression controls at a basic level; the mouth currently uses a simple open-mouth state during speech, not phoneme-accurate lip sync.
 - Switching between Akane and Nilla reuses the renderer surface and loads the selected model. Stale downloads are ignored so a slower previous download cannot replace the newly selected character.
-- The Android build configuration was raised to AGP 8.13.2 / Kotlin 2.4.0 / compileSdk 37 and minSdk 29 to consume the published renderer. The user's Android 12 device is above that minimum.
+- The Android build configuration was raised to AGP 8.13.2 / Kotlin 2.4.0 / Gradle 8.13 and minSdk 29 to consume the published renderer. The app uses compileSdk 35 (the runner's installed platform); the renderer is consumed as a prebuilt Maven AAR. The user's Android 12 device is above that minimum.
 
 ## Important limitations — not yet verified
 
-1. **Build validation is still pending.** The first CI attempt stopped before compilation because the existing workflow pinned Gradle 8.7 while Android Gradle Plugin 8.13.2 requires Gradle 8.13. The existing APK workflow has now been updated to Gradle 8.13; a fresh test/build run is required before treating this integration as compiling.
+1. **Build validation is still pending.** The first CI attempt stopped before compilation because the existing workflow pinned Gradle 8.7 while Android Gradle Plugin 8.13.2 requires Gradle 8.13. A separate SDK setup attempt also failed because Android platform 37 was not available on the runner; the app now targets the runner's Android 35 platform while consuming the prebuilt renderer AAR. The APK workflow has been updated to Gradle 8.13; a fresh test/build run is still required before treating this integration as compiling.
 2. The direct Mint download URLs have not been successfully downloaded and inspected in the development environment. The app will attempt the download at runtime; verify the URLs and response on the actual device.
 3. Transparent SurfaceView composition inside an Android application overlay has not been visually verified. Confirm the model appears without an opaque rectangle and that the speech bubble remains above it.
 4. Akane/Nilla expression names and VRM metadata are based on the published source description. Inspect actual model metadata and test blink, happy/sad/surprised and mouth shapes.
