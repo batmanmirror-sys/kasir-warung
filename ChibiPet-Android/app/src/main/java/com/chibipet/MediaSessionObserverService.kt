@@ -17,6 +17,11 @@ import android.service.notification.NotificationListenerService
 class MediaSessionObserverService : NotificationListenerService() {
     private var activeController: MediaController? = null
     private var sessionManager: MediaSessionManager? = null
+    private val filterChangedReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: Intent?) {
+            if (intent?.action == ACTION_MEDIA_TITLE_FILTER_CHANGED) refreshSessions()
+        }
+    }
 
     private val callback = object : MediaController.Callback() {
         override fun onPlaybackStateChanged(state: PlaybackState?) = publishState(state)
@@ -26,6 +31,18 @@ class MediaSessionObserverService : NotificationListenerService() {
 
     private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { sessions ->
         refreshSessions(sessions)
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        val filter = android.content.IntentFilter(ACTION_MEDIA_TITLE_FILTER_CHANGED)
+        if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(filterChangedReceiver, filter, RECEIVER_NOT_EXPORTED)
+        else registerReceiver(filterChangedReceiver, filter)
+    }
+
+    override fun onDestroy() {
+        try { unregisterReceiver(filterChangedReceiver) } catch (_: Exception) {}
+        super.onDestroy()
     }
 
     override fun onListenerConnected() {
@@ -57,7 +74,7 @@ class MediaSessionObserverService : NotificationListenerService() {
         activeController?.unregisterCallback(callback)
         activeController = null
         sessionManager = null
-        publish(false, null)
+        publish(false, null, null)
         super.onListenerDisconnected()
     }
 
@@ -97,6 +114,7 @@ class MediaSessionObserverService : NotificationListenerService() {
 
     companion object {
         const val EXTRA_PACKAGE = "source_package"
+        const val ACTION_MEDIA_TITLE_FILTER_CHANGED = "com.chibipet.MEDIA_TITLE_FILTER_CHANGED"
         const val ACTION_MEDIA_STATE = "com.chibipet.MEDIA_STATE"
         const val EXTRA_PLAYING = "playing"
         const val EXTRA_TITLE = "title"
