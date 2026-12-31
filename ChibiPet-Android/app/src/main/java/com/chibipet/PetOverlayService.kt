@@ -47,6 +47,7 @@ class PetOverlayService : Service() {
     private var petView: View? = null
     private var appPickerView: View? = null
     private var bubble: TextView? = null
+    private var mediaTitleView: TextView? = null
     private var character: ChibiCharacterView? = null
     private var avatar3d: AvatarSurfaceView? = null
     private var displayedAvatarModelId: String? = null
@@ -240,6 +241,14 @@ class PetOverlayService : Service() {
     private fun handleMediaState(intent: Intent) {
         val playing = intent.getBooleanExtra(MediaSessionObserverService.EXTRA_PLAYING, false)
         val title = intent.getStringExtra(MediaSessionObserverService.EXTRA_TITLE)
+        val sourcePackage = intent.getStringExtra(MediaSessionObserverService.EXTRA_PACKAGE)
+        val allowedPackages = getSharedPreferences("chibi_pet_media_title_prefs", Context.MODE_PRIVATE)
+            .getStringSet("allowed_packages", emptySet()).orEmpty()
+        val showTitle = playing && !title.isNullOrBlank() && sourcePackage in allowedPackages
+        mediaTitleView?.apply {
+            text = title.orEmpty()
+            visibility = if (showTitle) View.VISIBLE else View.GONE
+        }
         if (playing) {
             startDance()
             val message = if (title.isNullOrBlank()) "Asyik, musiknya menyala! ♫"
@@ -279,6 +288,7 @@ class PetOverlayService : Service() {
             petView = null
             character = null
             bubble = null
+            mediaTitleView = null
         }
         try {
             showPet()
@@ -338,11 +348,26 @@ class PetOverlayService : Service() {
             setPadding(18,10,18,10); visibility=View.GONE
         }
         bubble=speech
-        root.addView(pet,FrameLayout.LayoutParams(dp(170),dp(190),Gravity.CENTER))
+        val mediaTitle = TextView(this).apply {
+            textSize = 10f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            background = GradientDrawable().apply {
+                setColor(0xCC30243A.toInt())
+                cornerRadius = dp(12).toFloat()
+            }
+            visibility = View.GONE
+        }
+        mediaTitleView = mediaTitle
+        root.addView(pet,FrameLayout.LayoutParams(dp(170),dp(190),Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         root.addView(speech,FrameLayout.LayoutParams(-2,-2,Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+        root.addView(mediaTitle,FrameLayout.LayoutParams(dp(186),dp(28),Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         val savedPosition = getSharedPreferences(POSITION_PREFS, Context.MODE_PRIVATE)
         val metrics = resources.displayMetrics
-        params=WindowManager.LayoutParams(190,210,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        params=WindowManager.LayoutParams(dp(190),dp(226),WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT).apply {
             gravity=Gravity.TOP or Gravity.START
@@ -584,6 +609,7 @@ class PetOverlayService : Service() {
         avatar3d = null
         builtInAnimationCount = 0
         bubble = null
+        mediaTitleView = null
         ensurePetVisible()
     }
 
