@@ -98,6 +98,18 @@ data class CharacterProfile(
             accessoryIds=listOf("cat_ears"), avatarModelId="nilla"
         )
 
+        /** Verified VRoid Project CC0 sample used for the first real VRM pipeline test. */
+        fun bibi() = CharacterProfile(
+            id=UUID.nameUUIDFromBytes("chibi-pet-temp-bibi-v1".toByteArray()).toString(),
+            name="Bibi",
+            personality="Ramah, ceria, lembut, dan ingin tahu.",
+            voiceId="default", lifeStage="adult", generation=0,
+            parentIds=emptyList(), relationship=10, memorySummary="",
+            hairColor=0xFF6B4938, outfitColor=0xFF6E9A78, accentColor=0xFFE8C88C,
+            originType="temporary_vrm", traits=listOf("ramah", "ceria", "lembut"),
+            skinColor=0xFFFFE0CB, outfitId="vroid_bibi_vrm", avatarModelId="bibi"
+        )
+
         fun starter(name:String="Chibi", generation:Int=0, parents:List<String> = emptyList()) =
             CharacterProfile(
                 id=UUID.randomUUID().toString(), name=name,
