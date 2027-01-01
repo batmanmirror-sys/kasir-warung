@@ -49,6 +49,8 @@ class PetOverlayService : Service() {
     private var avatar3d: AvatarSurfaceView? = null
     private var displayedAvatarModelId: String? = null
     private val blinkHandler = Handler(Looper.getMainLooper())
+    private val visemeHandler = Handler(Looper.getMainLooper())
+    private var activeViseme = ""
     private val overlayWatchdog = Handler(Looper.getMainLooper())
     private val motionHandler = Handler(Looper.getMainLooper())
     private var motionMode = "stay"
@@ -236,6 +238,7 @@ class PetOverlayService : Service() {
         // Route initial startup through the same guarded path used after screen wake.
         ensurePetVisible()
         overlayWatchdog.removeCallbacks(overlayWatchdogRunnable)
+        stopNinaVisemeTrack()
         overlayWatchdog.postDelayed(overlayWatchdogRunnable, OVERLAY_WATCHDOG_INTERVAL_MS)
         Log.i(TAG, "Foreground overlay service created.")
     }
@@ -735,6 +738,7 @@ class PetOverlayService : Service() {
             val voiceStyle = CharacterPersonality.voiceStyle(characters.active())
             ninaSpeechExecutor.execute {
                 if (sequence != responseSequence) return@execute
+                val ipa = runCatching { NinaEspeakPhonemizer(this).phonemizeIndonesian(response.speech) }
                 val audio = runCatching { ninaModelStore.synthesizeIndonesian(response.speech) }
                 if (sequence != responseSequence) return@execute
                 if (audio.isFailure) {
@@ -757,6 +761,7 @@ class PetOverlayService : Service() {
                         if (pet != null) pet.setExpression(ChibiCharacterView.Expression.TALKING)
                         else setVrmExpression(ChibiCharacterView.Expression.TALKING)
                         avatar3d?.controller?.setBreathSpeaking(true)
+                        if (ipa.isSuccess) startNinaVisemeTrack(ipa.getOrThrow(), audio.getOrThrow(), sequence)
                     }
                 }
                 val playback = runCatching { NinaAudioPlayer.playBlocking(audio.getOrThrow()) }
@@ -765,6 +770,7 @@ class PetOverlayService : Service() {
                     if (sequence == responseSequence) {
                         if (pet != null) pet.setExpression(response.restingExpression)
                         else setVrmExpression(response.restingExpression)
+                        stopNinaVisemeTrack()
                         avatar3d?.controller?.setBreathSpeaking(false)
                     }
                 }
@@ -813,6 +819,46 @@ class PetOverlayService : Service() {
             }
         })
         speechOutput?.speak(response.speech, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+    }
+
+    /**
+     * Drives standard VRM vowel expressions from eSpeak IPA while Nina audio plays.
+     * Timing is estimated from phoneme class and normalized to the generated clip;
+     * it is not forced-alignment data from the VITS model.
+     */
+    private fun startNinaVisemeTrack(ipa: String, audio: NinaOnnxEngine.AudioResult, sequence: Int) {
+        visemeHandler.removeCallbacksAndMessages(null)
+        activeViseme = ""
+        val frames = NinaVisemeTrack.build(ipa, audio.pcmFloat.size, audio.sampleRate)
+        if (frames.isEmpty()) return
+        var elapsed = 0L
+        frames.forEach { frame ->
+            val delay = elapsed
+            visemeHandler.postDelayed({
+                if (sequence != responseSequence) return@postDelayed
+                val controller = avatar3d?.controller ?: return@postDelayed
+                val available = runCatching { controller.getAvailableExpressions() }.getOrDefault(emptyList())
+                if (activeViseme.isNotEmpty() && activeViseme in available) {
+                    runCatching { controller.setExpression(activeViseme, 0f) }
+                }
+                activeViseme = frame.expression
+                if (activeViseme in available) {
+                    runCatching { controller.setExpression(activeViseme, frame.weight) }
+                        .onFailure { Log.w(TAG, "Unable to apply Nina viseme '$activeViseme'.", it) }
+                }
+            }, delay)
+            elapsed += frame.durationMs
+        }
+        visemeHandler.postDelayed({ if (sequence == responseSequence) stopNinaVisemeTrack() }, elapsed)
+    }
+
+    private fun stopNinaVisemeTrack() {
+        visemeHandler.removeCallbacksAndMessages(null)
+        val controller = avatar3d?.controller
+        if (activeViseme.isNotEmpty()) {
+            runCatching { controller?.setExpression(activeViseme, 0f) }
+        }
+        activeViseme = ""
     }
 
     override fun onDestroy() {
