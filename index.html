@@ -63,18 +63,22 @@ function qty(id,d){
  if(n<=0){delete cart[id];renderCart();return}
  if(!p.isConsignment&&n>p.stock){alert('Stok tidak cukup.');return}
  if(typeof v==='number'){cart[id]=n;renderCart();return}
- let labels=(v.labels||[]).map(x=>({...x}));
+ const unit=p.unitName||'pcs',labels=(v.labels||[]).map(x=>({...x}));
+ // For quantity-tier pricing, always recalculate the full quantity in either direction.
+ // Pro-rating the previous total can produce incorrect prices after reducing quantity.
+ if(labels.length&&labels.every(x=>x.name===unit)&&(p.bulkPricing||[]).length){
+   const subtotal=priceForQty(p,n);
+   if(!Number.isSafeInteger(subtotal)||subtotal<0){alert('Harga berdasarkan jumlah tidak valid. Keranjang tidak diubah.');return}
+   cart[id]={qty:n,subtotal,labels:[{name:unit,units:n,price:subtotal}]};
+   renderCart();return;
+ }
  if(d>0){
-   if(labels.length&&labels.every(x=>x.name===(p.unitName||'pcs'))&&(p.bulkPricing||[]).length){
-     cart[id]={qty:n,subtotal:priceForQty(p,n),labels:[{name:p.unitName||'pcs',units:n,price:priceForQty(p,n)}]};
-   }else{
-     labels.push({name:p.unitName||'pcs',units:1,price:p.price});
-     cart[id]={qty:n,subtotal:oldSub+p.price,labels};
-   }
+   labels.push({name:unit,units:1,price:p.price});
+   cart[id]={qty:n,subtotal:oldSub+p.price,labels};
  }else{
    if(!labels.length){cart[id]={qty:n,subtotal:Math.max(0,oldSub-p.price),labels:[]};}
    else{
-     let last=labels[labels.length-1];
+     const last=labels[labels.length-1];
      if(!Number.isSafeInteger(last.units)||last.units<1){cart[id]={qty:n,subtotal:Math.max(0,oldSub-p.price),labels};}
      else{
        const reduced=last.units===1?0:Math.round(last.price*(last.units-1)/last.units);
