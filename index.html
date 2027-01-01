@@ -149,7 +149,7 @@ function edit(id){
  const bulkPricing=[],tierQty=new Set();
  if(bulkText.trim()){
    for(const part of bulkText.split(';')){
-     const m=part.trim().match(/^(\\d+)\\s*=\\s*(\\d+)$/);
+     const m=part.trim().match(/^(\d+)\s*=\s*(\d+)$/);
      if(!m){alert('Format harga khusus salah. Contoh: 3=1000; 6=1900. Data belum diubah.');return}
      const qty=Number(m[1]),price=Number(m[2]);
      if(!Number.isSafeInteger(qty)||qty<2||!Number.isSafeInteger(price)||tierQty.has(qty)){alert('Jumlah harga khusus harus unik dan harga harus angka bulat yang aman. Data belum diubah.');return}
@@ -160,7 +160,7 @@ function edit(id){
  const packages=[],packageNames=new Set();
  if(packageText.trim()){
    for(const part of packageText.split(';')){
-     const m=part.trim().match(/^(.+?)\\s*=\\s*(\\d+)(?:\\s*@\\s*(\\d+))?$/);
+     const m=part.trim().match(/^(.+?)\s*=\s*(\d+)(?:\s*@\s*(\d+))?$/);
      if(!m){alert('Format kemasan salah. Contoh: renceng=10@18000; dus=100. Data belum diubah.');return}
      const name=m[1].trim(),units=Number(m[2]),salePrice=m[3]===undefined?null:Number(m[3]),key=name.toLowerCase();
      if(!name||packageNames.has(key)||!Number.isSafeInteger(units)||units<1||(salePrice!==null&&!Number.isSafeInteger(salePrice))){alert('Nama kemasan tidak boleh kosong/duplikat, isi dan harga harus angka bulat yang aman. Data belum diubah.');return}
@@ -171,7 +171,7 @@ function edit(id){
  const minStock=Number(rawMin),price=Number(pr),cost=Number(co),barcode=b.trim(),expiry=ex.trim();
  if(!n.trim()||!unit.trim()||!Number.isSafeInteger(price)||price<0||!Number.isSafeInteger(cost)||cost<0){alert('Nama dan satuan harus diisi, harga jual dan modal harus angka bulat 0 atau lebih. Data belum diubah.');return}
  if(!Number.isSafeInteger(minStock)||minStock<0){alert('Batas stok minimum harus bilangan bulat 0 atau lebih. Data belum diubah.');return}
- if(expiry&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(expiry)){alert('Tanggal expired harus YYYY-MM-DD atau dikosongkan. Data belum diubah.');return}
+ if(expiry&&!/^\d{4}-\d{2}-\d{2}$/.test(expiry)){alert('Tanggal expired harus YYYY-MM-DD atau dikosongkan. Data belum diubah.');return}
  if(expiry){const [y,mo,d]=expiry.split('-').map(Number),dt=new Date(y,mo-1,d);if(dt.getFullYear()!==y||dt.getMonth()!==mo-1||dt.getDate()!==d){alert('Tanggal expired tidak valid. Data belum diubah.');return}}
  if(barcode&&data.products.some(x=>x.id!==id&&String(x.barcode||'').trim()===barcode)){alert('Barcode sudah digunakan produk lain. Data belum diubah.');return}
  p.name=n.trim();p.price=price;p.cost=cost;p.minStock=minStock;p.expiryDate=expiry;p.barcode=barcode;p.unitName=unit.trim();p.category=cat.trim()||'Belum Dikelompokkan';p.isConsignment=isConsignment;p.supplierCost=supplierCost;p.bulkPricing=bulkPricing;p.packages=packages;
