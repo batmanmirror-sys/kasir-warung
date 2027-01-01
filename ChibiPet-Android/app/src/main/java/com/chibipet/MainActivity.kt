@@ -308,7 +308,7 @@ class MainActivity : Activity() {
     private fun showNinaVoiceSettings() {
         val status = ninaModelStore.status()
         val message = when {
-            status.ready -> "Model Nina dan file konfigurasi sudah tersimpan di penyimpanan internal Chibi Pet. Graf ONNX sudah dapat diperiksa, tetapi Nina belum berbicara sampai frontend fonem eSpeak NG dan pemutar audionya terhubung."
+            status.ready -> "Model Nina dan konfigurasi sudah terpasang. Kamu bisa memeriksa mesin ONNX atau mencoba sintesis Nina secara terpisah. Suara utama Chibi Pet belum dialihkan ke Nina."
             status.modelInstalled -> "File model ONNX sudah dipasang, tetapi file konfigurasi JSON belum ada."
             status.configInstalled -> "File konfigurasi JSON sudah dipasang, tetapi model ONNX belum ada."
             else -> "Pasang dua file resmi Nina v3 secara terpisah. Pilih file .onnx dan file .json dari folder unduhan. Keduanya akan disalin ke penyimpanan internal aplikasi."
@@ -317,7 +317,8 @@ class MainActivity : Activity() {
             "Pilih model Nina (.onnx)",
             "Pilih konfigurasi Nina (.json)",
             "Hapus file Nina yang terpasang",
-            "Periksa mesin ONNX Nina"
+            "Periksa mesin ONNX Nina",
+            "Uji suara Nina (Bahasa Indonesia)"
         )
         AlertDialog.Builder(this)
             .setTitle("Suara Nina v3")
@@ -365,6 +366,39 @@ class MainActivity : Activity() {
                                 }
                             }, "nina-onnx-verify").start()
                         }
+                    4 -> {
+                        if (!ninaModelStore.status().ready) {
+                            AlertDialog.Builder(this)
+                                .setMessage("Pasang model .onnx dan konfigurasi .json Nina terlebih dahulu.")
+                                .setPositiveButton("OK", null).show()
+                        } else {
+                            val progress = AlertDialog.Builder(this)
+                                .setTitle("Menyiapkan suara Nina")
+                                .setMessage("Mengubah teks menjadi fonem, menjalankan model suara, lalu memutar hasilnya…")
+                                .setCancelable(false)
+                                .create()
+                            progress.show()
+                            Thread({
+                                val result = runCatching {
+                                    val audio = ninaModelStore.synthesizeIndonesian(
+                                        "Halo! Aku Nina. Senang bisa menemanimu hari ini."
+                                    )
+                                    NinaAudioPlayer.playBlocking(audio)
+                                }
+                                runOnUiThread {
+                                    progress.dismiss()
+                                    AlertDialog.Builder(this)
+                                        .setTitle(if (result.isSuccess) "Uji suara selesai" else "Uji suara gagal")
+                                        .setMessage(
+                                            result.exceptionOrNull()?.message
+                                                ?: "Nina berhasil menghasilkan dan memutar audio."
+                                        )
+                                        .setPositiveButton("OK", null)
+                                        .show()
+                                }
+                            }, "nina-voice-test").start()
+                        }
+                    }
                     }
                 }
             }
