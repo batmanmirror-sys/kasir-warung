@@ -50,6 +50,8 @@ class PetOverlayService : Service() {
     private var displayedAvatarModelId: String? = null
     private val blinkHandler = Handler(Looper.getMainLooper())
     private val visemeHandler = Handler(Looper.getMainLooper())
+    private val touchReactionHandler = Handler(Looper.getMainLooper())
+    private var touchReactionSequence = 0
     private var activeViseme = ""
     private val overlayWatchdog = Handler(Looper.getMainLooper())
     private val motionHandler = Handler(Looper.getMainLooper())
@@ -720,6 +722,32 @@ class PetOverlayService : Service() {
         val active = characters.active()
         characterMemories.remember(active.id, "touch", "Pemilik menyentuh karakter.")
         dispatchResponse(PetResponses.touch(active))
+        if (avatar3d != null) playVrmTouchBodyReaction()
+    }
+
+    /**
+     * A short body-level touch accent for VRM avatars. The SDK's procedural
+     * breath driver animates spine/shoulder bones, so this avoids rotating or
+     * scaling the whole SurfaceView as a fake body gesture.
+     */
+    private fun playVrmTouchBodyReaction() {
+        val view = avatar3d ?: return
+        if (!view.isAttachedToWindow) return
+        touchReactionHandler.removeCallbacksAndMessages(null)
+        val sequence = ++touchReactionSequence
+        runCatching {
+            view.controller.setBreathEnabled(true)
+            view.controller.setBreathAmplitudeScale(1.7f)
+            view.controller.setBreathRateBpm(20f)
+        }.onFailure { Log.w(TAG, "Unable to start VRM touch body reaction.", it) }
+        touchReactionHandler.postDelayed({
+            if (sequence != touchReactionSequence || avatar3d !== view ||
+                !view.isAttachedToWindow) return@postDelayed
+            runCatching {
+                view.controller.setBreathAmplitudeScale(1f)
+                view.controller.setBreathRateBpm(0f)
+            }.onFailure { Log.w(TAG, "Unable to restore VRM breathing after touch.", it) }
+        }, 720L)
     }
 
     @Volatile private var responseSequence = 0
@@ -866,9 +894,12 @@ class PetOverlayService : Service() {
         Log.w(TAG, "Foreground overlay service is being destroyed.")
         overlayWatchdog.removeCallbacks(overlayWatchdogRunnable)
         motionHandler.removeCallbacks(motionRunnable)
-        stopDance(); stopBlinkLoop(); bubble?.removeCallbacks(hideBubble)
+        stopDance(); stopBlinkLoop(); touchReactionHandler.removeCallbacksAndMessages(null); touchReactionSequence++; bubble?.removeCallbacks(hideBubble)
         pendingSpeechResponse = null
         stopNinaVisemeTrack()
+        touchReactionHandler.removeCallbacksAndMessages(null)
+        touchReactionSequence++
+        avatar3d?.let { view -> runCatching { view.controller.setBreathAmplitudeScale(1f); view.controller.setBreathRateBpm(0f) } }
         speechOutput?.stop()
         speechOutput?.shutdown()
         speechOutput = null
