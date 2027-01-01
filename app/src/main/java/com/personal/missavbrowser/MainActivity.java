@@ -24,6 +24,8 @@ public class MainActivity extends Activity {
     private View fullscreenView;
     private WebChromeClient.CustomViewCallback fullscreenCallback;
     private FrameLayout root;
+    private LinearLayout toolbar;
+    private WebChromeClient chromeClient;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -34,7 +36,7 @@ public class MainActivity extends Activity {
         page.setOrientation(LinearLayout.VERTICAL);
         page.setBackgroundColor(Color.WHITE);
 
-        LinearLayout toolbar = new LinearLayout(this);
+        toolbar = new LinearLayout(this);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
         toolbar.setPadding(8, 6, 8, 6);
         toolbar.setBackgroundColor(Color.rgb(245, 245, 245));
@@ -69,7 +71,7 @@ public class MainActivity extends Activity {
                 return false;
             }
         });
-        webView.setWebChromeClient(new WebChromeClient() {
+        chromeClient = new WebChromeClient() {
             @Override
             public void onProgressChanged(WebView view, int newProgress) {
                 progress.setProgress(newProgress);
@@ -100,7 +102,8 @@ public class MainActivity extends Activity {
                 fullscreenCallback = null;
                 toolbar.setVisibility(View.VISIBLE);
             }
-        });
+        };
+        webView.setWebChromeClient(chromeClient);
 
         back.setOnClickListener(v -> {
             if (webView.canGoBack()) webView.goBack();
@@ -144,7 +147,7 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (fullscreenView != null) {
-            if (webView != null) webView.getWebChromeClient().onHideCustomView();
+            if (chromeClient != null) chromeClient.onHideCustomView();
             return;
         }
         if (webView != null && webView.canGoBack()) {
