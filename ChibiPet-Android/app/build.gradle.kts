@@ -32,4 +32,6 @@ dependencies {
     // CPU ONNX inference for the manually installed Nina v3 voice model.
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.26.0")
     testImplementation("junit:junit:4.13.2")
+    // Provide a real JSON implementation to local JVM tests (Android stubs throw "not mocked").
+    testImplementation("org.json:json:20250517")
 }
