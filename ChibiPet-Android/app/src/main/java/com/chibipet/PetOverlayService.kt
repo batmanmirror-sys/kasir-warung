@@ -178,6 +178,7 @@ class PetOverlayService : Service() {
         ensurePetVisible()
         if (intent?.action == ACTION_SCRIPT_REMINDER) {
             val message = intent.getStringExtra(EXTRA_SCRIPT_MESSAGE)?.trim().orEmpty()
+            val repeatCount = intent.getIntExtra(EXTRA_SCRIPT_REPEAT_COUNT, 2).coerceIn(1, 3)
             if (message.isNotEmpty()) {
                 mainHandler.post {
                     dispatchResponse(PetResponse(
@@ -185,7 +186,7 @@ class PetOverlayService : Service() {
                         ChibiCharacterView.Expression.HAPPY,
                         ChibiCharacterView.Expression.IDLE,
                         priority = 5
-                    ))
+                    ), repeatCount)
                     Log.i(TAG, "Script reminder delivered.")
                 }
             }
@@ -799,7 +800,8 @@ class PetOverlayService : Service() {
     @Volatile private var responseSequence = 0
 
     /** Applies speech, facial expression, and reaction as one response transaction. */
-    private fun dispatchResponse(response: PetResponse) {
+    private fun dispatchResponse(response: PetResponse, repeatCount: Int = 1) {
+        val repetitions = repeatCount.coerceIn(1, 3)
         val pet = character
         val sequence = ++responseSequence
         if (pet != null) pet.playReaction(response.expression) else setVrmExpression(response.expression)
@@ -818,35 +820,29 @@ class PetOverlayService : Service() {
                 if (sequence != responseSequence) return@execute
                 if (synthesis.isFailure) {
                     Log.e(TAG, "Nina synthesis failed; using Android TTS fallback.", synthesis.exceptionOrNull())
+                    repeat(repetitions) { index ->
+                    if (sequence != responseSequence) return@execute
+                    if (index > 0) Thread.sleep(2_000L)
+                    if (sequence != responseSequence) return@execute
                     petView?.post {
-                        if (sequence == responseSequence && speechReady) {
-                            speechOutput?.setPitch(voiceStyle.pitch)
-                            speechOutput?.setSpeechRate(voiceStyle.speechRate)
-                            speechOutput?.speak(response.speech, TextToSpeech.QUEUE_FLUSH, null, "chibi_response_fallback_$sequence")
-                        } else if (sequence == responseSequence) {
-                            if (pet != null) pet.setExpression(response.restingExpression)
-                            else setVrmExpression(response.restingExpression)
-                            avatar3d?.controller?.setBreathSpeaking(false)
+                        if (sequence == responseSequence) {
+                            if (pet != null) pet.setExpression(ChibiCharacterView.Expression.TALKING)
+                            else setVrmExpression(ChibiCharacterView.Expression.TALKING)
+                            avatar3d?.controller?.setBreathSpeaking(true)
+                            startNinaVisemeTrack(synthesis.getOrThrow().ipa, synthesis.getOrThrow().audio, sequence)
                         }
                     }
-                    return@execute
-                }
-                petView?.post {
-                    if (sequence == responseSequence) {
-                        if (pet != null) pet.setExpression(ChibiCharacterView.Expression.TALKING)
-                        else setVrmExpression(ChibiCharacterView.Expression.TALKING)
-                        avatar3d?.controller?.setBreathSpeaking(true)
-                        startNinaVisemeTrack(synthesis.getOrThrow().ipa, synthesis.getOrThrow().audio, sequence)
-                    }
-                }
-                val playback = runCatching { NinaAudioPlayer.playBlocking(synthesis.getOrThrow().audio) }
-                if (playback.isFailure) Log.e(TAG, "Nina playback failed.", playback.exceptionOrNull())
-                petView?.post {
-                    if (sequence == responseSequence) {
-                        if (pet != null) pet.setExpression(response.restingExpression)
-                        else setVrmExpression(response.restingExpression)
-                        stopNinaVisemeTrack()
-                        avatar3d?.controller?.setBreathSpeaking(false)
+                    val playback = runCatching { NinaAudioPlayer.playBlocking(synthesis.getOrThrow().audio) }
+                    if (playback.isFailure) Log.e(TAG, "Nina playback failed.", playback.exceptionOrNull())
+                    petView?.post {
+                        if (sequence == responseSequence) {
+                            stopNinaVisemeTrack()
+                            if (index == repetitions - 1) {
+                                if (pet != null) pet.setExpression(response.restingExpression)
+                                else setVrmExpression(response.restingExpression)
+                                avatar3d?.controller?.setBreathSpeaking(false)
+                            }
+                        }
                     }
                 }
             }
@@ -893,7 +889,14 @@ class PetOverlayService : Service() {
                 }
             }
         })
-        speechOutput?.speak(response.speech, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+        repeat(repetitions) { index ->
+            speechOutput?.speak(
+                response.speech,
+                if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD,
+                null,
+                if (index == 0) utteranceId else "${utteranceId}_repeat_$index"
+            )
+        }
     }
 
     /**
@@ -979,6 +982,7 @@ class PetOverlayService : Service() {
         private const val OVERLAY_WATCHDOG_INTERVAL_MS = 5_000L
         const val ACTION_SCRIPT_REMINDER = "com.chibipet.SCRIPT_REMINDER"
         const val EXTRA_SCRIPT_MESSAGE = "script_message"
+        const val EXTRA_SCRIPT_REPEAT_COUNT = "script_repeat_count"
         const val ACTION_CHARACTER_CHANGED = "com.chibipet.CHARACTER_CHANGED"
         const val ACTION_MOTION_MODE_CHANGED = "com.chibipet.MOTION_MODE_CHANGED"
         private const val MOTION_PREFS = "chibi_pet_motion_prefs"
