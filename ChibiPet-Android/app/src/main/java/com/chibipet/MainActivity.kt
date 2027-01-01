@@ -523,6 +523,19 @@ class MainActivity : Activity() {
         var hour = existing?.hour ?: 8
         var minute = existing?.minute ?: 0
         var weekdays = existing?.weekdays?.toMutableSet() ?: (1..7).toMutableSet()
+        var repeatCount = existing?.repeatCount ?: 2
+        val repeatButton = Button(this).apply {
+            text = "Ulangi kalimat: $repeatCount kali"
+            setOnClickListener {
+                val choices = arrayOf("1 kali", "2 kali", "3 kali")
+                AlertDialog.Builder(this@MainActivity).setTitle("Pengulangan kalimat")
+                    .setSingleChoiceItems(choices, repeatCount - 1) { dialog, which ->
+                        repeatCount = which + 1
+                        text = "Ulangi kalimat: $repeatCount kali"
+                        dialog.dismiss()
+                    }.setNegativeButton("Batal", null).show()
+            }
+        }
         val timeButton = Button(this).apply { text = "Waktu: %02d:%02d".format(hour, minute) }
         timeButton.setOnClickListener {
             TimePickerDialog(this, { _, h, m ->
@@ -547,6 +560,7 @@ class MainActivity : Activity() {
             addView(message)
             addView(timeButton)
             addView(dayButton)
+            addView(repeatButton)
         }
         AlertDialog.Builder(this).setTitle(if (existing == null) "Pengingat baru" else "Edit pengingat")
             .setView(content)
@@ -560,7 +574,7 @@ class MainActivity : Activity() {
                     val current = ScriptReminderStore.all(this).toMutableList()
                     val item = ScriptReminder(
                         existing?.id ?: (System.currentTimeMillis() % Int.MAX_VALUE).toInt().coerceAtLeast(1),
-                        hour, minute, text, existing?.enabled ?: true, weekdays.toSet()
+                        hour, minute, text, existing?.enabled ?: true, weekdays.toSet(), repeatCount
                     )
                     current.removeAll { it.id == item.id }
                     current.add(item)
