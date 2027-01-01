@@ -145,35 +145,49 @@ $('form').addEventListener('submit',e=>{e.preventDefault();try{let name=$('name'
 $('search').addEventListener('input',renderResults);$('search').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const code=$('search').value.trim();if(!code)return;const matches=data.products.filter(p=>String(p.barcode||'').trim()===code);if(matches.length===1){e.preventDefault();add(matches[0].id);$('search').value='';renderResults()}else if(matches.length>1){e.preventDefault();alert('Barcode terdaftar lebih dari satu kali. Periksa data produk.')}else{e.preventDefault();$('barcode').value=code;$('name').value='';$('price').value='';$('stock').value=0;$('search').value='';renderResults();tab('produk');$('name').focus();alert('Barcode belum terdaftar. Isi nama produk, harga jual, dan stok, lalu simpan. Barcode sudah dimasukkan otomatis.')}});$('paid').addEventListener('input',renderCart);$('paymentMethod').addEventListener('change',()=>{$('mixedPayment').style.display=$('paymentMethod').value==='mixed'?'block':'none'});$('mixedCash').addEventListener('input',()=>{$('change').textContent=money(Math.max(0,(Number($('mixedCash').value)||0)+(Number($('mixedQris').value)||0)-sum()))});$('mixedQris').addEventListener('input',()=>{$('change').textContent=money(Math.max(0,(Number($('mixedCash').value)||0)+(Number($('mixedQris').value)||0)-sum()))});$('clear').addEventListener('click',()=>{if(confirm('Kosongkan keranjang?')){cart={};renderCart()}});
 $('checkout').addEventListener('click',()=>{
  const items=Object.entries(cart).map(([id,v])=>{
-  const p=data.products.find(x=>x.id===id),q=typeof v==='number'?v:v.qty,sub=typeof v==='number'?p.price*q:v.subtotal;
+  const p=data.products.find(x=>x.id===id),q=typeof v==='number'?v:v.qty,sub=typeof v==='number'?(p?p.price*q:NaN):v.subtotal;
   return p?{id,name:p.name,price:q?Math.round(sub/q):p.price,cost:p.isConsignment?(Number(p.supplierCost)||0):(Number(p.cost)||0),qty:q,subtotal:sub,labels:v.labels||[],isConsignment:!!p.isConsignment,supplierCost:Number(p.supplierCost)||0}:null;
  }).filter(Boolean);
+ if(!items.length){alert('Keranjang kosong.');return}
+ for(const i of items){
+  const p=data.products.find(x=>x.id===i.id),costTotal=i.cost*i.qty,ownerDue=i.supplierCost*i.qty;
+  if(!Number.isSafeInteger(i.qty)||i.qty<1||!Number.isSafeInteger(i.subtotal)||i.subtotal<0||!Number.isSafeInteger(i.cost)||i.cost<0||!Number.isSafeInteger(costTotal)||!Number.isSafeInteger(ownerDue)||!Number.isSafeInteger(i.subtotal-ownerDue)){
+   alert('Ada nilai transaksi atau modal yang tidak valid untuk '+i.name+'. Transaksi dibatalkan; stok belum berubah.');return;
+  }
+  if(!p.isConsignment&&(!Number.isSafeInteger(p.stock)||p.stock<i.qty)){alert('Stok tidak cukup untuk '+i.name+'.');return}
+ }
  const total=items.reduce((n,i)=>n+i.subtotal,0),method=$('paymentMethod').value;
+ if(!Number.isSafeInteger(total)){alert('Total transaksi melebihi batas angka aman. Transaksi dibatalkan.');return}
  let cashPart=0,qrisPart=0,paid=0;
  if(method==='mixed'){
   cashPart=$('mixedCash').value.trim()===''?0:Number($('mixedCash').value);
   qrisPart=$('mixedQris').value.trim()===''?0:Number($('mixedQris').value);
-  if(!Number.isSafeInteger(cashPart)||cashPart<0||!Number.isSafeInteger(qrisPart)||qrisPart<0){alert('Pembayaran tunai dan QRIS harus berupa angka rupiah bulat 0 atau lebih.');return}
+  if(!Number.isSafeInteger(cashPart)||cashPart<0||!Number.isSafeInteger(qrisPart)||qrisPart<0||!Number.isSafeInteger(cashPart+qrisPart)){alert('Pembayaran tunai dan QRIS harus berupa angka rupiah bulat yang aman.');return}
   paid=cashPart+qrisPart;
  }else{
   const paidRaw=$('paid').value.trim();
   paid=paidRaw===''?total:Number(paidRaw);
   if(method==='cash')cashPart=paid;else if(method==='qris')qrisPart=paid;else{alert('Metode pembayaran tidak dikenal.');return}
  }
- if(!items.length){alert('Keranjang kosong.');return}
- if(items.some(i=>{const p=data.products.find(p=>p.id===i.id);return !p.isConsignment&&p.stock<i.qty})){alert('Stok tidak cukup.');return}
- if(!Number.isSafeInteger(total)||!Number.isSafeInteger(paid)||paid<0){alert('Total dan uang diterima harus berupa angka rupiah bulat yang valid.');return}
- const change=Math.max(0,paid-total);
+ if(!Number.isSafeInteger(paid)||paid<0){alert('Uang diterima tidak valid.');return}
+ const change=Math.max(0,paid-total),due=Math.max(0,total-paid);
  if(change>cashPart){alert('Kelebihan pembayaran harus berasal dari uang tunai. Periksa kembali jumlah QRIS dan tunai.');return}
- items.forEach(i=>{const p=data.products.find(x=>x.id===i.id);if(!p.isConsignment)p.stock-=i.qty;data.stockLogs.push({id:uid(),productId:p.id,name:p.name,type:'sale',qty:p.isConsignment?0:-i.qty,note:'Penjualan',date:new Date().toISOString()})});
- const invoice='KW-'+Date.now().toString().slice(-8),due=Math.max(0,total-paid);
- for(const item of items.filter(x=>x.isConsignment))data.consignments.push({id:uid(),invoice,productId:item.id,name:item.name,qty:item.qty,revenue:item.subtotal,ownerDue:item.supplierCost*item.qty,profit:item.subtotal-item.supplierCost*item.qty,date:new Date().toISOString()});
+ const invoice='KW-'+Date.now().toString().slice(-8),date=new Date().toISOString();
  const payments=method==='mixed'?[...(cashPart?[{method:'cash',amount:cashPart}]:[]),...(qrisPart?[{method:'qris',amount:qrisPart}]:[])]:[{method,amount:paid}];
- data.sales.push({invoice,date:new Date().toISOString(),items,total,paid,change,due,paymentMethod:method,payments});
- if(due>0){const customer=prompt('Nama pelanggan yang berutang?','Pelanggan');data.debts.push({id:uid(),invoice,customer:customer&&customer.trim()?customer.trim():'Pelanggan',total,due,paid:paid,date:new Date().toISOString(),payments:payments.slice()})}
+ const customer=due>0?prompt('Nama pelanggan yang berutang?','Pelanggan'):null;
+ const stockBefore=items.map(i=>{const p=data.products.find(x=>x.id===i.id);return {p,stock:p.stock}});
+ const oldSales=data.sales.length,oldConsignments=data.consignments.length,oldLogs=data.stockLogs.length,oldDebts=data.debts.length;
+ items.forEach(i=>{const p=data.products.find(x=>x.id===i.id);if(!p.isConsignment)p.stock-=i.qty;data.stockLogs.push({id:uid(),productId:p.id,name:p.name,type:'sale',qty:p.isConsignment?0:-i.qty,note:'Penjualan '+invoice,date})});
+ for(const item of items.filter(x=>x.isConsignment))data.consignments.push({id:uid(),invoice,productId:item.id,name:item.name,qty:item.qty,revenue:item.subtotal,ownerDue:item.supplierCost*item.qty,profit:item.subtotal-item.supplierCost*item.qty,date});
+ data.sales.push({invoice,date,items,total,paid,change,due,paymentMethod:method,payments});
+ if(due>0)data.debts.push({id:uid(),invoice,customer:customer&&customer.trim()?customer.trim():'Pelanggan',total,due,paid,date,payments:payments.slice()});
  if(persist()){
   cart={};$('paid').value='';$('mixedCash').value='0';$('mixedQris').value='0';
   render();alert('Transaksi berhasil. Kembalian '+money(change));tab('riwayat');
+ }else{
+  stockBefore.forEach(x=>x.p.stock=x.stock);
+  data.sales.length=oldSales;data.consignments.length=oldConsignments;data.stockLogs.length=oldLogs;data.debts.length=oldDebts;
+  render();
  }
 });
 
