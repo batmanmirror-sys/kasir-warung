@@ -32,3 +32,4 @@ Barcode tidak otomatis mencari nama atau harga produk dari internet. Produk perl
 Aplikasi ini masih perlu diuji dengan transaksi nyata bernilai kecil terlebih dahulu. Periksa penambahan produk, stok masuk, penjualan, pembayaran sebagian, barang expired, pengeluaran, serta backup dan pemulihan sebelum dipakai sebagai catatan utama warung.
 
 - Validasi edit produk: tanggal expired dan batas stok minimum diperiksa, input dibatalkan tidak mengubah data, serta harga khusus dan kemasan dicek agar tidak duplikat atau melampaui angka aman.
+- Keranjang dengan harga bertingkat menghitung ulang harga sesuai jumlah terbaru saat kuantitas dikurangi; transaksi kredit juga wajib memiliki nama pelanggan dan bisa dibatalkan tanpa mengosongkan keranjang.
