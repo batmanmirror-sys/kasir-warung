@@ -179,8 +179,14 @@ public class MainActivity extends Activity {
         hero.addView(brandLine);
         hero.addView(heading);
         hero.addView(description);
-        hero.addView(open, openParams);
         page.addView(hero);
+
+        // Keep the primary action below the hero card, not attached to its edge.
+        LinearLayout.LayoutParams openParamsBelow = new LinearLayout.LayoutParams(-1, dp(54));
+        openParamsBelow.topMargin = dp(14);
+        openParamsBelow.leftMargin = dp(4);
+        openParamsBelow.rightMargin = dp(4);
+        page.addView(open, openParamsBelow);
 
         TextView sectionTitle = new TextView(this);
         sectionTitle.setText("AKSES & KONEKSI");
