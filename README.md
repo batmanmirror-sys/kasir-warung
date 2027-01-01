@@ -10,7 +10,7 @@ Aplikasi kasir sederhana berbasis web untuk warung. Bisa dibuka dari browser HP 
 - Kemasan umum untuk pembelian/penjualan (contoh renceng dan dus).
 - Harga khusus berdasarkan jumlah barang.
 - Riwayat transaksi dan cetak struk.
-- Stok masuk, koreksi stok, dan riwayat perubahan stok.
+- Stok masuk, stok opname/koreksi dengan catatan penyebab, dan riwayat perubahan stok yang menampilkan stok sebelum serta sesudah koreksi.
 - Catatan barang expired dan kerugian modal.
 - Pengeluaran, piutang pelanggan, dan barang titipan.
 - Ekspor riwayat CSV.
