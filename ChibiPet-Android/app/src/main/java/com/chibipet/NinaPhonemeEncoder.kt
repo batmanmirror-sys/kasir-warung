@@ -51,5 +51,5 @@ object NinaPhonemeEncoder {
     private const val PAD_ID = 0L
     private const val BOS_ID = 1L
     private const val EOS_ID = 2L
-    private const val MAX_SEQUENCE_SIZE = 8192
+    private const val MAX_SEQUENCE_SIZE = 4096
 }
