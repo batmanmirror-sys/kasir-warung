@@ -115,8 +115,10 @@ $('checkout').addEventListener('click',()=>{
  const payments=method==='mixed'?[...(cashPart?[{method:'cash',amount:cashPart}]:[]),...(qrisPart?[{method:'qris',amount:qrisPart}]:[])]:[{method,amount:paid}];
  data.sales.push({invoice,date:new Date().toISOString(),items,total,paid,change,due,paymentMethod:method,payments});
  if(due>0){const customer=prompt('Nama pelanggan yang berutang?','Pelanggan');data.debts.push({id:uid(),invoice,customer:customer&&customer.trim()?customer.trim():'Pelanggan',total,due,paid:paid,date:new Date().toISOString(),payments:payments.slice()})}
- cart={};$('paid').value='';$('mixedCash').value='0';$('mixedQris').value='0';
- if(persist()){alert('Transaksi berhasil. Kembalian '+money(change));tab('riwayat')}
+ if(persist()){
+  cart={};$('paid').value='';$('mixedCash').value='0';$('mixedQris').value='0';
+  render();alert('Transaksi berhasil. Kembalian '+money(change));tab('riwayat');
+ }
 });
 
 let scannerStream=null,scannerDetector=null,scannerReader=null,scannerControls=null,scannerTimer=null,scannerMode='sale',scannerPaused=false,scannerBusy=false,lastScannedCode='',scannerLockedCode='',scannerCandidate='',scannerCandidateHits=0,scannerLastSeenAt=0;
