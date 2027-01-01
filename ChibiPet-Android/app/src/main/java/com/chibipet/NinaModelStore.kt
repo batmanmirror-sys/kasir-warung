@@ -65,6 +65,10 @@ class NinaModelStore(context: Context) {
                 }
             }
 
+            // Release ONNX before replacing its backing file. The engine serializes this
+            // with inference, so an active synthesis finishes before the file is renamed.
+            if (isModel) NinaOnnxEngine.release()
+
             if (backup.exists()) check(backup.delete()) {
                 "Tidak dapat membersihkan cadangan file lama."
             }
@@ -106,6 +110,8 @@ class NinaModelStore(context: Context) {
 
     @Synchronized
     fun delete() {
+        // Close the cached ONNX session before removing the model directory.
+        NinaOnnxEngine.release()
         directory.deleteRecursively()
     }
 
