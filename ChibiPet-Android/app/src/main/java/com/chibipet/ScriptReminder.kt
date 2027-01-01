@@ -36,7 +36,7 @@ object ScriptReminderStore {
                 ScriptReminder(
                     item.optInt("id"), item.optInt("hour"), item.optInt("minute"),
                     item.optString("message"), item.optBoolean("enabled", true), weekdays,
-                    item.optInt("repeat_count", 2).coerceIn(1, 3)
+                    item.optInt("repeat_count", 2).coerceIn(1, 5)
                 ).takeIf { it.id != 0 && it.hour in 0..23 && it.minute in 0..59 &&
                     it.message.isNotBlank() && it.weekdays.isNotEmpty() }
             }
@@ -50,7 +50,7 @@ object ScriptReminderStore {
             array.put(JSONObject().put("id", item.id).put("hour", item.hour)
                 .put("minute", item.minute).put("message", item.message)
                 .put("enabled", item.enabled).put("weekdays", JSONArray(item.weekdays.sorted()))
-                .put("repeat_count", item.repeatCount.coerceIn(1, 3)))
+                .put("repeat_count", item.repeatCount.coerceIn(1, 5)))
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, array.toString()).apply()
         val ids = items.map { it.id }.toSet()
