@@ -101,15 +101,25 @@ function buyStock(id){
  if(!Number.isInteger(pick)||pick<1||pick>opts.length)return;
  const o=opts[pick-1],q=Number(prompt('Jumlah '+o.name+' yang dibeli?','1'));
  if(!Number.isSafeInteger(q)||q<1){alert('Jumlah pembelian harus bilangan bulat positif.');return}
+ if(!Number.isSafeInteger(o.units)||o.units<1){alert('Konfigurasi isi kemasan tidak valid. Stok tidak diubah.');return}
  const units=q*o.units,old=Number(p.stock)||0,oldCost=Number(p.cost)||0,newStock=old+units;
  if(!Number.isSafeInteger(units)||!Number.isSafeInteger(newStock)){alert('Jumlah stok terlalu besar untuk dicatat dengan aman. Stok tidak diubah.');return}
- const total=Number(prompt('Total harga modal untuk '+q+' '+o.name+' (Rp)',String(oldCost*units)));
- if(!Number.isSafeInteger(total)||total<0){alert('Total modal harus berupa rupiah bulat 0 atau lebih. Stok tidak diubah.');return}
- const weightedCost=old*oldCost+total;
+ const oldValue=old*oldCost;
+ if(!Number.isSafeInteger(oldValue)){alert('Nilai modal stok lama melebihi batas angka aman. Periksa modal dan stok produk terlebih dahulu. Stok tidak diubah.');return}
+ const suggested=oldCost*units,defaultTotal=Number.isSafeInteger(suggested)?String(suggested):'';
+ const rawTotal=prompt('Total harga modal untuk '+q+' '+o.name+' (Rp)',defaultTotal);
+ if(rawTotal===null)return;
+ if(!/^\\d+$/.test(rawTotal.trim())){alert('Total modal harus diisi dengan angka rupiah bulat 0 atau lebih. Stok tidak diubah.');return}
+ const total=Number(rawTotal.trim());
+ if(!Number.isSafeInteger(total)||total<0){alert('Total modal melebihi batas angka aman. Stok tidak diubah.');return}
+ const weightedCost=oldValue+total;
  if(!Number.isSafeInteger(weightedCost)){alert('Perhitungan modal melebihi batas angka aman. Stok tidak diubah.');return}
- p.cost=Math.round(weightedCost/newStock);p.stock=newStock;
- data.purchases.push({id:uid(),productId:p.id,name:p.name,packageName:o.name,packageQty:q,units,total,costPerUnit:units?total/units:0,date:new Date().toISOString()});
- data.stockLogs.push({id:uid(),productId:p.id,name:p.name,type:'purchase',qty:units,note:q+' '+o.name,date:new Date().toISOString()});
+ const average=Math.round(weightedCost/newStock);
+ if(!Number.isSafeInteger(average)||average<0){alert('Modal rata-rata tidak valid. Stok tidak diubah.');return}
+ const now=new Date().toISOString();
+ p.cost=average;p.stock=newStock;
+ data.purchases.push({id:uid(),productId:p.id,name:p.name,packageName:o.name,packageQty:q,units,total,costPerUnit:total/units,date:now});
+ data.stockLogs.push({id:uid(),productId:p.id,name:p.name,type:'purchase',qty:units,note:q+' '+o.name,date:now});
  if(!persist())return;
  alert('Stok masuk '+q+' '+o.name+' = '+units+' '+p.unitName+'. Modal rata-rata '+money(p.cost)+' per '+p.unitName+'.');
 }
