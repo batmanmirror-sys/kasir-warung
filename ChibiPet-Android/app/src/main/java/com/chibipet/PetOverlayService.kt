@@ -837,7 +837,7 @@ class PetOverlayService : Service() {
             visemeHandler.postDelayed({
                 if (sequence != responseSequence) return@postDelayed
                 val controller = avatar3d?.controller ?: return@postDelayed
-                val available = runCatching { controller.getAvailableExpressions() }.getOrDefault(emptyList())
+                val available = runCatching { controller.getAvailableExpressions() }.getOrDefault(emptySet())
                 if (activeViseme.isNotEmpty() && activeViseme in available) {
                     runCatching { controller.setExpression(activeViseme, 0f) }
                 }
