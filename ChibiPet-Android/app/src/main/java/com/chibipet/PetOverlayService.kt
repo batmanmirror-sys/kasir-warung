@@ -738,11 +738,12 @@ class PetOverlayService : Service() {
             val voiceStyle = CharacterPersonality.voiceStyle(characters.active())
             ninaSpeechExecutor.execute {
                 if (sequence != responseSequence) return@execute
-                val ipa = runCatching { NinaEspeakPhonemizer(this).phonemizeIndonesian(response.speech) }
-                val audio = runCatching { ninaModelStore.synthesizeIndonesian(response.speech) }
+                val synthesis = runCatching {
+                    ninaModelStore.synthesizeIndonesianWithPhonemes(response.speech)
+                }
                 if (sequence != responseSequence) return@execute
-                if (audio.isFailure) {
-                    Log.e(TAG, "Nina synthesis failed; using Android TTS fallback.", audio.exceptionOrNull())
+                if (synthesis.isFailure) {
+                    Log.e(TAG, "Nina synthesis failed; using Android TTS fallback.", synthesis.exceptionOrNull())
                     petView?.post {
                         if (sequence == responseSequence && speechReady) {
                             speechOutput?.setPitch(voiceStyle.pitch)
@@ -761,10 +762,10 @@ class PetOverlayService : Service() {
                         if (pet != null) pet.setExpression(ChibiCharacterView.Expression.TALKING)
                         else setVrmExpression(ChibiCharacterView.Expression.TALKING)
                         avatar3d?.controller?.setBreathSpeaking(true)
-                        if (ipa.isSuccess) startNinaVisemeTrack(ipa.getOrThrow(), audio.getOrThrow(), sequence)
+                        startNinaVisemeTrack(synthesis.getOrThrow().ipa, synthesis.getOrThrow().audio, sequence)
                     }
                 }
-                val playback = runCatching { NinaAudioPlayer.playBlocking(audio.getOrThrow()) }
+                val playback = runCatching { NinaAudioPlayer.playBlocking(synthesis.getOrThrow().audio) }
                 if (playback.isFailure) Log.e(TAG, "Nina playback failed.", playback.exceptionOrNull())
                 petView?.post {
                     if (sequence == responseSequence) {
