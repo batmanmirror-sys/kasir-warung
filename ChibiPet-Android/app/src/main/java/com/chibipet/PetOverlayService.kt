@@ -820,7 +820,22 @@ class PetOverlayService : Service() {
                 if (sequence != responseSequence) return@execute
                 if (synthesis.isFailure) {
                     Log.e(TAG, "Nina synthesis failed; using Android TTS fallback.", synthesis.exceptionOrNull())
-                    repeat(repetitions) { index ->
+                    petView?.post {
+                        if (sequence == responseSequence && speechReady) {
+                            speechOutput?.setPitch(voiceStyle.pitch)
+                            speechOutput?.setSpeechRate(voiceStyle.speechRate)
+                            repeat(repetitions) { index ->
+                                speechOutput?.speak(response.speech, if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, "chibi_response_fallback_${sequence}_$index")
+                            }
+                        } else if (sequence == responseSequence) {
+                            if (pet != null) pet.setExpression(response.restingExpression)
+                            else setVrmExpression(response.restingExpression)
+                            avatar3d?.controller?.setBreathSpeaking(false)
+                        }
+                    }
+                    return@execute
+                }
+                repeat(repetitions) { index ->
                     if (sequence != responseSequence) return@execute
                     if (index > 0) Thread.sleep(2_000L)
                     if (sequence != responseSequence) return@execute
@@ -845,7 +860,6 @@ class PetOverlayService : Service() {
                         }
                     }
                 }
-            }
             return
         }
 
