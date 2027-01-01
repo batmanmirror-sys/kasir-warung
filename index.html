@@ -151,7 +151,20 @@ function printSale(invoice) {
     <div class="dash"></div>
     <p class="thanks">Terima kasih 🙏<br>Selamat berbelanja kembali</p>
   
-<script type="module">
+
+
+</body>
+  </html>`);
+
+  w.document.close();
+  setTimeout(() => {
+    w.focus();
+    w.print();
+  }, 700);
+}
+
+renderHistory();  
+</script><script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, onSnapshot, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
@@ -285,16 +298,4 @@ onAuthStateChanged(auth, async (user) => {
   }
 });
 </script>
-
-</body>
-  </html>`);
-
-  w.document.close();
-  setTimeout(() => {
-    w.focus();
-    w.print();
-  }, 700);
-}
-
-renderHistory();  
-</script></body></html>
+</body></html>
