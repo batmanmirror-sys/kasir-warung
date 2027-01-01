@@ -48,6 +48,7 @@ class PetOverlayService : Service() {
     private var character: ChibiCharacterView? = null
     private var avatar3d: AvatarSurfaceView? = null
     private var displayedAvatarModelId: String? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val blinkHandler = Handler(Looper.getMainLooper())
     private val visemeHandler = Handler(Looper.getMainLooper())
     private val touchReactionHandler = Handler(Looper.getMainLooper())
@@ -175,6 +176,20 @@ class PetOverlayService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Ask Android to recreate this user-visible companion service if the process is reclaimed.
         ensurePetVisible()
+        if (intent?.action == ACTION_SCRIPT_REMINDER) {
+            val message = intent.getStringExtra(EXTRA_SCRIPT_MESSAGE)?.trim().orEmpty()
+            if (message.isNotEmpty()) {
+                mainHandler.post {
+                    dispatchResponse(PetResponse(
+                        message,
+                        ChibiCharacterView.Expression.HAPPY,
+                        ChibiCharacterView.Expression.IDLE,
+                        priority = 5
+                    ))
+                    Log.i(TAG, "Script reminder delivered.")
+                }
+            }
+        }
         return START_STICKY
     }
 
@@ -962,7 +977,8 @@ class PetOverlayService : Service() {
     companion object {
         private const val TAG = "ChibiPetOverlay"
         private const val OVERLAY_WATCHDOG_INTERVAL_MS = 5_000L
-        const val ACTION_SCRIPT_REMINDER = "com.chibipet.SCRIPT_REMINDER"\n        const val EXTRA_SCRIPT_MESSAGE = "script_message"\n        const val ACTION_CHARACTER_CHANGED="com.chibipet.CHARACTER_CHANGED"
+        const val ACTION_SCRIPT_REMINDER = "com.chibipet.SCRIPT_REMINDER"
+        const val EXTRA_SCRIPT_MESSAGE = "script_message"
         const val ACTION_MOTION_MODE_CHANGED = "com.chibipet.MOTION_MODE_CHANGED"
         private const val MOTION_PREFS = "chibi_pet_motion_prefs"
         private const val MOTION_MODE_KEY = "mode"
