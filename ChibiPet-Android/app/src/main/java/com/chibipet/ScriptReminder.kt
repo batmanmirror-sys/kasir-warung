@@ -16,7 +16,8 @@ data class ScriptReminder(
     val minute: Int,
     val message: String,
     val enabled: Boolean = true,
-    val weekdays: Set<Int> = (1..7).toSet()
+    val weekdays: Set<Int> = (1..7).toSet(),
+    val repeatCount: Int = 2
 )
 
 object ScriptReminderStore {
@@ -34,7 +35,8 @@ object ScriptReminderStore {
                     (0 until days.length()).map { days.optInt(it) }.filter { it in 1..7 }.toSet()
                 ScriptReminder(
                     item.optInt("id"), item.optInt("hour"), item.optInt("minute"),
-                    item.optString("message"), item.optBoolean("enabled", true), weekdays
+                    item.optString("message"), item.optBoolean("enabled", true), weekdays,
+                    item.optInt("repeat_count", 2).coerceIn(1, 3)
                 ).takeIf { it.id != 0 && it.hour in 0..23 && it.minute in 0..59 &&
                     it.message.isNotBlank() && it.weekdays.isNotEmpty() }
             }
@@ -47,7 +49,8 @@ object ScriptReminderStore {
         items.forEach { item ->
             array.put(JSONObject().put("id", item.id).put("hour", item.hour)
                 .put("minute", item.minute).put("message", item.message)
-                .put("enabled", item.enabled).put("weekdays", JSONArray(item.weekdays.sorted())))
+                .put("enabled", item.enabled).put("weekdays", JSONArray(item.weekdays.sorted()))
+                .put("repeat_count", item.repeatCount.coerceIn(1, 3)))
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, array.toString()).apply()
         val ids = items.map { it.id }.toSet()
@@ -103,6 +106,7 @@ class ScriptReminderReceiver : BroadcastReceiver() {
         val serviceIntent = Intent(context, PetOverlayService::class.java)
             .setAction(PetOverlayService.ACTION_SCRIPT_REMINDER)
             .putExtra(PetOverlayService.EXTRA_SCRIPT_MESSAGE, reminder.message)
+            .putExtra(PetOverlayService.EXTRA_SCRIPT_REPEAT_COUNT, reminder.repeatCount)
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(serviceIntent)
             else context.startService(serviceIntent)
