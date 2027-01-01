@@ -52,6 +52,7 @@ class PetOverlayService : Service() {
     private val visemeHandler = Handler(Looper.getMainLooper())
     private val touchReactionHandler = Handler(Looper.getMainLooper())
     private var touchReactionSequence = 0
+    private var touchReactionAnimationReady = false
     private var activeViseme = ""
     private val overlayWatchdog = Handler(Looper.getMainLooper())
     private val motionHandler = Handler(Looper.getMainLooper())
@@ -577,6 +578,7 @@ class PetOverlayService : Service() {
                     // Install a looping VRMA idle clip so humanoid models do not
                     // remain in their bind/T-pose. Keep a built-in clip as fallback.
                     val motionClipReady = applyMotionAnimation(view)
+                    touchReactionAnimationReady = prepareVrmTouchReaction(view)
                     if (!motionClipReady && builtInAnimationCount > 0) {
                         view.controller.playAnimation(0, true)
                     }
@@ -631,6 +633,7 @@ class PetOverlayService : Service() {
         character = null
         avatar3d = null
         builtInAnimationCount = 0
+        touchReactionAnimationReady = false
         bubble = null
         mediaTitleView = null
         ensurePetVisible()
@@ -726,20 +729,48 @@ class PetOverlayService : Service() {
     }
 
     /**
-     * A short body-level touch accent for VRM avatars. The SDK's procedural
-     * breath driver animates spine/shoulder bones, so this avoids rotating or
-     * scaling the whole SurfaceView as a fake body gesture.
+     * Preload a real one-shot VRMA gesture. This clip retargets to the active
+     * humanoid model; the existing idle VRMA resumes automatically afterwards.
+     */
+    private fun prepareVrmTouchReaction(view: AvatarSurfaceView): Boolean {
+        if (!view.isAttachedToWindow) return false
+        val clip = "animations/05_情绪表达/Being Bashful While Standing.vrma"
+        return runCatching { view.controller.loadVrmaAnimation(clip) }
+            .onFailure { Log.w(TAG, "Unable to preload VRM touch gesture.", it) }
+            .getOrDefault(false)
+            .also { loaded ->
+                Log.i(TAG, "VRM touch gesture preload: loaded=$loaded, clip=$clip")
+            }
+    }
+
+    /**
+     * Prefer a real full-body VRMA reaction. Procedural breathing remains a
+     * safe fallback for models or SDK builds that cannot load the gesture.
      */
     private fun playVrmTouchBodyReaction() {
         val view = avatar3d ?: return
         if (!view.isAttachedToWindow) return
         touchReactionHandler.removeCallbacksAndMessages(null)
         val sequence = ++touchReactionSequence
+        if (touchReactionAnimationReady) {
+            runCatching {
+                view.controller.playVrmaAnimation(loop = false, speed = 1f, fadeSeconds = 0.18f)
+                Log.i(TAG, "Played VRM touch gesture.")
+            }.onFailure { error ->
+                Log.w(TAG, "VRM touch gesture playback failed; using breath fallback.", error)
+                playTouchBreathFallback(view, sequence)
+            }
+        } else {
+            playTouchBreathFallback(view, sequence)
+        }
+    }
+
+    private fun playTouchBreathFallback(view: AvatarSurfaceView, sequence: Int) {
         runCatching {
             view.controller.setBreathEnabled(true)
             view.controller.setBreathAmplitudeScale(1.7f)
             view.controller.setBreathRateBpm(20f)
-        }.onFailure { Log.w(TAG, "Unable to start VRM touch body reaction.", it) }
+        }.onFailure { Log.w(TAG, "Unable to start VRM touch breath fallback.", it) }
         touchReactionHandler.postDelayed({
             if (sequence != touchReactionSequence || avatar3d !== view ||
                 !view.isAttachedToWindow) return@postDelayed
