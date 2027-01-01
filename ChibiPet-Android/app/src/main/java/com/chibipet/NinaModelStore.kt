@@ -17,8 +17,9 @@ class NinaModelStore(context: Context) {
         val ready: Boolean
     )
 
-    private val contextResolver = context.contentResolver
-    private val directory = File(context.filesDir, "voice-models/nina-v3")
+    private val appContext = context.applicationContext
+    private val contextResolver = appContext.contentResolver
+    private val directory = File(appContext.filesDir, "voice-models/nina-v3")
     private val modelFile = File(directory, "nina-v3.onnx")
     private val configFile = File(directory, "nina-v3.json")
 
@@ -107,6 +108,21 @@ class NinaModelStore(context: Context) {
     @Synchronized
     fun verifyRuntime(): NinaOnnxEngine.Verification =
         NinaOnnxEngine.verify(modelFile, configFile)
+
+    /**
+     * Full offline synthesis path for callers running on a worker thread:
+     * Indonesian text -> eSpeak IPA -> Nina token IDs -> ONNX PCM.
+     * This does not switch the app's active TTS provider yet.
+     */
+    @Synchronized
+    fun synthesizeIndonesian(text: String): NinaOnnxEngine.AudioResult {
+        require(status().ready) {
+            "Model Nina belum lengkap. Pasang file ONNX dan konfigurasi JSON terlebih dahulu."
+        }
+        val ipa = NinaEspeakPhonemizer(appContext).phonemizeIndonesian(text)
+        val phonemeIds = NinaPhonemeEncoder.encodeIpa(ipa, configFile)
+        return NinaOnnxEngine.synthesizePcm(modelFile, phonemeIds)
+    }
 
     @Synchronized
     fun delete() {
