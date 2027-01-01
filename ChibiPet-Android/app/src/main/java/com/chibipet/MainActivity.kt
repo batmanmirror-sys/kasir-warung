@@ -307,13 +307,16 @@ class MainActivity : Activity() {
 
     private fun showNinaVoiceSettings() {
         val status = ninaModelStore.status()
-        val message = when {
+        val statusMessage = when {
             status.ready -> "Model Nina dan konfigurasi sudah terpasang. Kamu bisa memeriksa mesin ONNX atau mencoba sintesis Nina secara terpisah. Suara utama Chibi Pet belum dialihkan ke Nina."
             status.modelInstalled -> "File model ONNX sudah dipasang, tetapi file konfigurasi JSON belum ada."
             status.configInstalled -> "File konfigurasi JSON sudah dipasang, tetapi model ONNX belum ada."
-            else -> "Pasang dua file resmi Nina v3 secara terpisah. Pilih file .onnx dan file .json dari folder unduhan. Keduanya akan disalin ke penyimpanan internal aplikasi."
+            else -> "Belum ada file Nina yang terpasang. Pilih model .onnx dan konfigurasi .json dari folder unduhan."
         }
+        // Do not combine setMessage() with setItems(): some Android/OEM dialogs
+        // hide the selectable rows when both are used. Keep every action visible.
         val choices = arrayOf(
+            "ℹ Status pemasangan Nina",
             "Pilih model Nina (.onnx)",
             "Pilih konfigurasi Nina (.json)",
             "Hapus file Nina yang terpasang",
@@ -322,19 +325,23 @@ class MainActivity : Activity() {
         )
         AlertDialog.Builder(this)
             .setTitle("Suara Nina v3")
-            .setMessage(message)
             .setItems(choices) { _, which ->
                 when (which) {
-                    0 -> openNinaFilePicker(NINA_PICK_MODEL, "*/*")
-                    1 -> openNinaFilePicker(NINA_PICK_CONFIG, "application/json")
-                    2 -> AlertDialog.Builder(this)
+                    0 -> AlertDialog.Builder(this)
+                        .setTitle("Status Nina v3")
+                        .setMessage(statusMessage)
+                        .setPositiveButton("OK", null)
+                        .show()
+                    1 -> openNinaFilePicker(NINA_PICK_MODEL, "*/*")
+                    2 -> openNinaFilePicker(NINA_PICK_CONFIG, "application/json")
+                    3 -> AlertDialog.Builder(this)
                         .setMessage("Hapus model dan konfigurasi Nina dari penyimpanan Chibi Pet?")
                         .setNegativeButton("Batal", null)
                         .setPositiveButton("Hapus") { _, _ ->
                             ninaModelStore.delete()
                             showNinaVoiceSettings()
                         }.show()
-                    3 -> {
+                    4 -> {
                         if (!ninaModelStore.status().ready) {
                             AlertDialog.Builder(this).setMessage("Pasang model .onnx dan konfigurasi .json terlebih dahulu.")
                                 .setPositiveButton("OK", null).show()
@@ -352,9 +359,9 @@ class MainActivity : Activity() {
                                     val details = buildString {
                                         append(result.message)
                                         if (result.inputNames.isNotEmpty()) {
-                                            append("\n\nInput: ")
+                                            append("\\n\\nInput: ")
                                             append(result.inputNames.joinToString())
-                                            append("\nOutput: ")
+                                            append("\\nOutput: ")
                                             append(result.outputNames.joinToString())
                                         }
                                     }
@@ -367,10 +374,9 @@ class MainActivity : Activity() {
                             }, "nina-onnx-verify").start()
                         }
                     }
-                    4 -> {
+                    5 -> {
                         if (!ninaModelStore.status().ready) {
-                            AlertDialog.Builder(this)
-                                .setMessage("Pasang model .onnx dan konfigurasi .json Nina terlebih dahulu.")
+                            AlertDialog.Builder(this).setMessage("Pasang model .onnx dan konfigurasi .json terlebih dahulu.")
                                 .setPositiveButton("OK", null).show()
                         } else {
                             val progress = AlertDialog.Builder(this)
