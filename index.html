@@ -13,9 +13,6 @@
 <header><h1>🛒 Kasir Warung</h1><p>Transaksi • stok • riwayat • cadangan data</p></header>
 <main class="wrap">
 <section class="card" id="cloudCard">
-  <div class="row between"><div class="grow"><b>Sinkronisasi antar-HP</b><div class="muted" id="cloudStatus">Belum terhubung ke akun Google.</div></div><button id="cloudLogin" class="primary small">Login Google</button></div>
-  <div class="muted" id="cloudEmail" style="margin-top:6px"></div>
-  <button id="cloudLogout" class="secondary small" style="display:none;margin-top:8px">Keluar</button>
 </section>
 <nav class="tabs"><button class="tab active" data-tab="kasir">Kasir</button><button class="tab" data-tab="produk">Produk & Stok</button><button class="tab" data-tab="riwayat">Riwayat</button><button class="tab" data-tab="cadangan">Cadangan</button></nav>
 <section id="kasir" class="panel active"><div class="cols">
@@ -23,14 +20,14 @@
 <div class="card"><div class="row between"><h3 style="margin:0">Keranjang</h3><button id="clear" class="secondary small">Kosongkan</button></div><div id="cart"></div><div class="row between" style="border-top:1px solid #edf1ed;padding-top:10px;margin-top:8px"><span>Total</span><span class="total" id="total">Rp0</span></div><label for="paid">Uang diterima (Rp)</label><input id="paid" type="number" min="0" inputmode="numeric" placeholder="Uang pelanggan"><div class="row between" style="padding:10px 0"><span>Kembalian</span><b id="change">Rp0</b></div><button id="checkout" class="primary" style="width:100%">Selesaikan transaksi</button><p class="muted">Stok otomatis berkurang setelah transaksi selesai.</p></div></div></section>
 <section id="produk" class="panel"><div class="card"><h3 style="margin-top:0">Tambah produk</h3><form id="form"><label>Nama produk *</label><input id="name" required placeholder="Contoh: Mi instan"><div class="row"><div class="grow"><label>Harga jual (Rp) *</label><input id="price" type="number" min="0" required inputmode="numeric"></div><div class="grow"><label>Stok awal</label><input id="stock" type="number" min="0" value="0" required inputmode="numeric"></div></div><label>Kode barcode (opsional)</label><input id="barcode" placeholder="Masukkan nomor barcode"><button class="primary" style="width:100%;margin-top:12px">Simpan produk</button></form></div><div class="card"><div class="row between"><h3 style="margin:0">Daftar produk</h3><span id="count" class="muted"></span></div><div id="inventory"></div></div></section>
 <section id="riwayat" class="panel"><div class="card"><div class="row between"><h3 style="margin:0">Riwayat transaksi</h3><button id="csv" class="secondary small">Unduh CSV</button></div><div id="historyList"></div></div></section>
-<section id="cadangan" class="panel"><div class="card"><h3 style="margin-top:0">Cadangan & pemulihan</h3><p>Data tersimpan di browser pada HP ini. Unduh cadangan secara berkala.</p><button id="backup" class="primary" style="width:100%">Unduh cadangan (.json)</button><label for="restoreFile">Pilih file cadangan untuk dipulihkan</label><input id="restoreFile" type="file" accept=".json,application/json"><button id="restore" class="secondary" style="width:100%;margin-top:9px">Pulihkan data</button><p class="note">Pemulihan mengganti data saat ini. Simpan file cadangan di tempat aman. Data belum otomatis tersinkron ke perangkat lain.</p><p class="muted" id="status"></p></div></section>
+<section id="cadangan" class="panel"><div class="card"><h3 style="margin-top:0">Cadangan & pemulihan</h3><p>Backup harian dilakukan manual. Di HP tujuan, pilih file backup dari HP kasir lalu gabungkan untuk memperbarui stok dan menambahkan riwayat tanpa menghapus data yang sudah ada.</p><button id="backup" class="primary" style="width:100%">Unduh backup hari ini (.json)</button><label for="restoreFile">Pilih file backup (.json)</label><input id="restoreFile" type="file" accept=".json,application/json"><button id="mergeBackup" class="primary" style="width:100%;margin-top:9px">Gabungkan backup harian</button><button id="restore" class="secondary" style="width:100%;margin-top:9px">Pulihkan seluruh data (ganti semua)</button><p class="note">Gabungkan backup: stok produk yang cocok mengikuti angka stok pada file backup, riwayat transaksi digabung tanpa invoice ganda, dan produk yang hanya ada di HP ini tidak dihapus. Pulihkan seluruh data akan mengganti data di HP ini.</p><p class="muted" id="status"></p></div></section>
 </main><div class="bottom"><div class="bottomin"><div><div class="muted">Total keranjang</div><div class="price" id="bottomTotal">Rp0</div></div><button class="primary" id="toCart">Lihat keranjang</button></div></div>
 <script>
 const KEY='kasirWarung_v1', $=id=>document.getElementById(id), money=n=>'Rp'+Number(n||0).toLocaleString('id-ID'), uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 let data={products:[],sales:[]},cart={},candidate=null;
 try{const x=JSON.parse(localStorage.getItem(KEY)||'null');if(x&&Array.isArray(x.products)&&Array.isArray(x.sales))data=x}catch(e){}
 let lastSaved=JSON.stringify(data);
-function persist(){const snapshot=JSON.stringify(data);try{localStorage.setItem(KEY,snapshot);lastSaved=snapshot;render();if(window.__kasirCloudSave)window.__kasirCloudSave(data);return true}catch(e){data=JSON.parse(lastSaved);alert('Gagal menyimpan data di perangkat. Perubahan terakhir dibatalkan agar data tersimpan tidak tertimpa. Unduh cadangan jika perlu.');render();return false}}
+function persist(){const snapshot=JSON.stringify(data);try{localStorage.setItem(KEY,snapshot);lastSaved=snapshot;render();return true}catch(e){data=JSON.parse(lastSaved);alert('Gagal menyimpan data di perangkat. Perubahan terakhir dibatalkan agar data tersimpan tidak tertimpa. Unduh cadangan jika perlu.');render();return false}}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function validBackup(n){if(!n||!Array.isArray(n.products)||!Array.isArray(n.sales))return false;const ids=new Set(),codes=new Set();for(const p of n.products){if(!p||typeof p.id!=='string'||!p.id||typeof p.name!=='string'||!p.name.trim()||!Number.isSafeInteger(p.price)||p.price<0||!Number.isSafeInteger(p.stock)||p.stock<0)return false;if(ids.has(p.id))return false;ids.add(p.id);if(p.barcode!=null&&typeof p.barcode!=='string')return false;const b=String(p.barcode||'').trim();if(b&&codes.has(b))return false;if(b)codes.add(b)}for(const s of n.sales){if(!s||typeof s.invoice!=='string'||!s.invoice||!s.date||!Number.isFinite(Date.parse(s.date))||!Array.isArray(s.items)||!s.items.length)return false;let total=0;for(const i of s.items){if(!i||typeof i.name!=='string'||!Number.isSafeInteger(i.price)||i.price<0||!Number.isSafeInteger(i.qty)||i.qty<1||!Number.isSafeInteger(i.subtotal)||i.subtotal!==i.price*i.qty)return false;total+=i.subtotal}if(!Number.isSafeInteger(s.total)||s.total!==total||!Number.isSafeInteger(s.paid)||s.paid<s.total||!Number.isSafeInteger(s.change)||s.change!==s.paid-s.total)return false}return true}
 function sum(){return Object.entries(cart).reduce((n,[id,q])=>{let p=data.products.find(x=>x.id===id);return n+(p?p.price*q:0)},0)}
@@ -52,19 +49,26 @@ document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>tab(
 function dl(name,content,type){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([content],{type}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1200)}
 $('backup').addEventListener('click',()=>dl('cadangan-kasir-warung-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify({version:1,exportedAt:new Date().toISOString(),data},null,2),'application/json'));
 $('restoreFile').addEventListener('change',async e=>{candidate=null;let f=e.target.files[0];if(!f)return;try{candidate=JSON.parse(await f.text())}catch(err){alert('File tidak valid.')}});
-$('restore').addEventListener('click',()=>{let n=candidate&&(candidate.data||candidate);if(!validBackup(n)){alert('Cadangan tidak valid atau strukturnya rusak. Data saat ini tidak diubah.');return}if(confirm('Data sekarang akan diganti dengan cadangan. Lanjutkan?')){const previous=data;data=n;cart={};if(persist())alert('Data dipulihkan.');else data=previous;}});
+$('mergeBackup').addEventListener('click',()=>{
+  const incoming=candidate&&(candidate.data||candidate);
+  if(!validBackup(incoming)){alert('Pilih file backup yang valid terlebih dahulu. Data saat ini tidak diubah.');return}
+  const incomingSales=incoming.sales.filter(s=>!data.sales.some(old=>old.invoice===s.invoice));
+  let matched=0, added=0;
+  const previous=JSON.parse(JSON.stringify(data));
+  if(!confirm('Gabungkan backup '+(candidate.exportedAt?new Date(candidate.exportedAt).toLocaleString('id-ID'):'ini')+'?\n\nStok produk yang cocok akan mengikuti angka pada backup.\nRiwayat transaksi digabung tanpa invoice ganda.\nProduk dan riwayat lain di HP ini tetap dipertahankan.\n\nLanjutkan?'))return;
+  for(const src of incoming.products){
+    let dst=data.products.find(p=>p.id===src.id);
+    if(!dst&&src.barcode)dst=data.products.find(p=>p.barcode&&p.barcode.trim()===src.barcode.trim());
+    if(dst){dst.name=src.name;dst.price=src.price;dst.barcode=src.barcode||'';dst.stock=src.stock;matched++;}
+    else{data.products.push({...src});added++;}
+  }
+  const seen=new Set(data.sales.map(s=>s.invoice));
+  for(const sale of incoming.sales){if(!seen.has(sale.invoice)){data.sales.push(sale);seen.add(sale.invoice)}}
+  data.sales.sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));cart={};
+  if(persist()){candidate=null;$('restoreFile').value='';alert('Backup berhasil digabungkan. '+matched+' stok produk diperbarui, '+added+' produk ditambahkan, '+incomingSales.length+' transaksi baru masuk.')}else data=previous;
+});
+$('restore').addEventListener('click',()=>{let n=candidate&&(candidate.data||candidate);if(!validBackup(n)){alert('Cadangan tidak valid atau strukturnya rusak. Data saat ini tidak diubah.');return}if(confirm('PERINGATAN: seluruh data di HP ini akan diganti dengan isi backup. Lanjutkan?')){const previous=data;data=n;cart={};if(persist()){candidate=null;$('restoreFile').value='';alert('Seluruh data berhasil dipulihkan.')}else data=previous;}});
 $('csv').addEventListener('click',()=>{let rows=[['Invoice','Tanggal','Produk','Jumlah','Harga','Subtotal','Total','Dibayar','Kembalian']];data.sales.forEach(s=>s.items.forEach(i=>rows.push([s.invoice,s.date,i.name,i.qty,i.price,i.subtotal,s.total,s.paid,s.change])));let csv=rows.map(r=>r.map(v=>{let x=String(v??'');if(/^[=+@\-\t\r]/.test(x))x="'"+x;return '"'+x.replace(/"/g,'""')+'"'}).join(',')).join('\r\n');dl('riwayat-kasir-warung.csv','\ufeff'+csv,'text/csv;charset=utf-8')});
-window.__kasirBridge = {
-  getData: () => data,
-  setData: (next) => {
-    if (!next || !Array.isArray(next.products) || !Array.isArray(next.sales)) return false;
-    data = next; cart = {};
-    try { localStorage.setItem(KEY, JSON.stringify(data)); lastSaved = JSON.stringify(data); } catch(e) {}
-    render();
-    return true;
-  },
-  isValid: (next) => validBackup(next)
-};
 render();
 function renderHistory() {
   $('historyList').innerHTML = data.sales.slice().reverse().map(s => `
@@ -164,138 +168,5 @@ function printSale(invoice) {
 }
 
 renderHistory();  
-</script><script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
-import { getAuth, GoogleAuthProvider, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, onSnapshot, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-
-const firebaseConfig = {
-  apiKey: "AIzaSyCjMeDArJtUFUmYBQu2ueiZEn4WZoe5MTs",
-  authDomain: "kasir-warung-a1606.firebaseapp.com",
-  projectId: "kasir-warung-a1606",
-  storageBucket: "kasir-warung-a1606.firebasestorage.app",
-  messagingSenderId: "169871317211",
-  appId: "1:169871317211:web:ef13af6b54a022864854fe",
-  measurementId: "G-4GD6KFRSES"
-};
-
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app);
-const provider = new GoogleAuthProvider();
-provider.setCustomParameters({ prompt: "select_account" });
-const statusEl = document.getElementById("cloudStatus");
-const emailEl = document.getElementById("cloudEmail");
-const loginBtn = document.getElementById("cloudLogin");
-const logoutBtn = document.getElementById("cloudLogout");
-let stopSnapshot = null;
-let cloudReady = false;
-let saving = Promise.resolve();
-let applyingRemote = false;
-let lastRemoteJson = null;
-
-function status(message) { statusEl.textContent = message; }
-function pathFor(uid) { return doc(db, "users", uid, "warung", "main"); }
-
-loginBtn.addEventListener("click", async () => {
-  status("Membuka login Google…");
-  try { await signInWithRedirect(auth, provider); }
-  catch (e) { status("Login gagal: " + (e.message || e.code)); }
-});
-logoutBtn.addEventListener("click", async () => {
-  try { await signOut(auth); } catch(e) { status("Gagal keluar: " + e.message); }
-});
-
-window.__kasirCloudSave = (nextData) => {
-  if (!auth.currentUser || !cloudReady || applyingRemote) return;
-  const uid = auth.currentUser.uid;
-  const ref = pathFor(uid);
-  const snapshot = JSON.parse(JSON.stringify(nextData));
-  const json = JSON.stringify(snapshot);
-  saving = saving.then(async () => {
-    if (!auth.currentUser || auth.currentUser.uid !== uid) return;
-    try {
-      await runTransaction(db, async (tx) => {
-        const snap = await tx.get(ref);
-        if (!snap.exists()) {
-          tx.set(ref, { data: snapshot, updatedAt: serverTimestamp(), ownerUid: uid });
-          return;
-        }
-        const remote = snap.data();
-        const remoteJson = JSON.stringify(remote.data || {products:[],sales:[]});
-        if (lastRemoteJson !== null && remoteJson !== lastRemoteJson && remoteJson !== json) {
-          throw new Error("CONFLICT");
-        }
-        tx.set(ref, { data: snapshot, updatedAt: serverTimestamp(), ownerUid: uid });
-      });
-      lastRemoteJson = json;
-      status("Tersinkron • perubahan tersimpan di cloud.");
-    } catch (e) {
-      if (e.message === "CONFLICT") {
-        status("Ada perubahan dari HP lain. Data cloud tidak ditimpa. Muat ulang data cloud sebelum melanjutkan.");
-      } else {
-        status("Gagal sinkron: " + (e.message || e.code));
-      }
-    }
-  });
-};
-
-getRedirectResult(auth).catch(e => status("Login Google gagal: " + (e.message || e.code)));
-
-onAuthStateChanged(auth, async (user) => {
-  if (stopSnapshot) { stopSnapshot(); stopSnapshot = null; }
-  cloudReady = false;
-  if (!user) {
-    loginBtn.style.display = "";
-    logoutBtn.style.display = "none";
-    emailEl.textContent = "";
-    status("Belum terhubung. Login Google untuk mengaktifkan sinkronisasi.");
-    return;
-  }
-  loginBtn.style.display = "none";
-  logoutBtn.style.display = "";
-  emailEl.textContent = "Login sebagai " + (user.email || "akun Google");
-  status("Menghubungkan database…");
-  const ref = pathFor(user.uid);
-  try {
-    const initial = await getDoc(ref);
-    if (!initial.exists()) {
-      const local = window.__kasirBridge.getData();
-      await setDoc(ref, { data: local, ownerUid: user.uid, updatedAt: serverTimestamp() });
-      lastRemoteJson = JSON.stringify(local);
-      status("Cloud siap. Data dari HP ini sudah dicadangkan.");
-    } else {
-      const remote = initial.data().data;
-      if (!window.__kasirBridge.isValid(remote)) throw new Error("Data cloud tidak valid; data lokal tidak diubah.");
-      const localJson = JSON.stringify(window.__kasirBridge.getData());
-      const remoteJson = JSON.stringify(remote);
-      if (localJson !== remoteJson && window.__kasirBridge.getData().products.length + window.__kasirBridge.getData().sales.length > 0) {
-        const useCloud = confirm("Data cloud sudah ada. OK = gunakan data cloud di HP ini. Batal = jangan ubah data lokal dan hentikan sinkronisasi.");
-        if (!useCloud) { status("Sinkronisasi dihentikan agar data lokal tidak tertimpa."); return; }
-      }
-      window.__kasirBridge.setData(remote);
-      lastRemoteJson = remoteJson;
-      status("Data cloud dimuat. Menunggu sinkronisasi realtime…");
-    }
-    cloudReady = true;
-    stopSnapshot = onSnapshot(ref, (snap) => {
-      if (!snap.exists()) return;
-      const remote = snap.data().data;
-      if (!window.__kasirBridge.isValid(remote)) { status("Data cloud tidak valid; sinkronisasi dijeda."); cloudReady = false; return; }
-      const json = JSON.stringify(remote);
-      if (json !== lastRemoteJson) {
-        applyingRemote = true;
-        window.__kasirBridge.setData(remote);
-        applyingRemote = false;
-        lastRemoteJson = json;
-        status("Data terbaru dari cloud sudah dimuat.");
-      } else {
-        status("Tersinkron • data terbaru.");
-      }
-    }, (e) => status("Realtime gagal: " + (e.message || e.code)));
-  } catch (e) {
-    status("Gagal menghubungkan: " + (e.message || e.code));
-  }
-});
 </script>
 </body></html>
