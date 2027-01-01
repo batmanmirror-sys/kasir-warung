@@ -1,4 +1,4 @@
-const CACHE='kasir-warung-shell-v27';
+const CACHE='kasir-warung-shell-v28';
 const FILES=['./','./index.html','./manifest.webmanifest'];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting()));
