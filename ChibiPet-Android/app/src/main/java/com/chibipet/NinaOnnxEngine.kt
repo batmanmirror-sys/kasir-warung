@@ -88,7 +88,7 @@ object NinaOnnxEngine {
             }
             Verification(
                 true,
-                "Graf ONNX Nina berhasil dimuat. Mesin inferensi siap menerima ID fonem; frontend teks-ke-fonem dan pemutar audio masih perlu disambungkan.",
+                "Graf ONNX Nina berhasil dimuat. Mesin inferensi siap menerima ID fonem.",
                 inputs,
                 outputs
             )
