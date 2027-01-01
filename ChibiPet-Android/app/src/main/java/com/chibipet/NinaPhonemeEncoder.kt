@@ -35,11 +35,18 @@ object NinaPhonemeEncoder {
         output.add(BOS_ID)
         output.add(PAD_ID)
         for (symbol in normalized) {
-            val tokenId = idsBySymbol[symbol.toString()] ?: continue
-            if (tokenId >= 0L) {
-                output.add(tokenId)
-                output.add(PAD_ID)
+            val tokenId = idsBySymbol[symbol.toString()]
+            if (tokenId == null) {
+                // Never silently drop an unknown IPA character: doing so can turn
+                // a valid-looking utterance into incorrectly pronounced speech.
+                require(symbol.isWhitespace()) {
+                    "Fonem '$symbol' tidak tersedia pada tabel Nina v3."
+                }
+                continue
             }
+            require(tokenId >= 0L) { "ID fonem Nina tidak valid untuk '$symbol'." }
+            output.add(tokenId)
+            output.add(PAD_ID)
         }
         output.add(EOS_ID)
 
