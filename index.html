@@ -128,7 +128,55 @@ function adjust(id){
  if(!persist())return;
  alert('Koreksi stok tersimpan.\nStok sebelumnya: '+beforeStock+'\nStok hasil hitung: '+counted+'\nSelisih: '+(delta>0?'+':'')+delta+' '+(p.unitName||'pcs'));
 }
-function edit(id){let p=data.products.find(x=>x.id===id);if(!p)return;let n=prompt('Nama produk',p.name);if(n===null)return;let pr=prompt('Harga jual per '+(p.unitName||'pcs')+' (angka bulat)',p.price);if(pr===null)return;let b=prompt('Barcode (boleh kosong)',p.barcode||'');if(b===null)return;let co=prompt('Harga modal rata-rata per '+(p.unitName||'pcs'),p.cost||0);if(co===null)return;let ex=prompt('Tanggal expired (YYYY-MM-DD, boleh kosong)',p.expiryDate||'');if(ex===null)return;let unit=prompt('Satuan stok terkecil (pcs/sachet/batang/botol)',p.unitName||'pcs');if(unit===null)return;let cat=prompt('Kategori produk',p.category||'Belum Dikelompokkan');if(cat===null)return;let isConsignment=confirm('Apakah produk ini barang titipan?');let supplierCost=isConsignment?Number(prompt('Setoran ke pemilik per '+(p.unitName||'pcs'),p.supplierCost||0)):0;if(!Number.isSafeInteger(supplierCost)||supplierCost<0){alert('Setoran pemilik tidak valid.');return}let bulkText=prompt('Harga khusus berdasarkan jumlah satuan. Format: jumlah=harga; contoh 3=1000; 6=1900',(p.bulkPricing||[]).map(x=>x.qty+'='+x.price).join('; '));if(bulkText===null)return;let bulkPricing=[];if(bulkText.trim()){for(const part of bulkText.split(';')){const m=part.trim().match(/^(\d+)\s*=\s*(\d+)$/);if(!m||Number(m[1])<2){alert('Format harga khusus salah. Contoh: 3=1000; 6=1900');return}bulkPricing.push({qty:Number(m[1]),price:Number(m[2])})}}let packageText=prompt('Kemasan pembelian/penjualan: nama=isi; kemasan yang bisa dijual beri harga @. Contoh: renceng=10@18000; dus=100', (p.packages||[]).map(x=>x.name+'='+x.units+(x.sell&&x.salePrice!==null?'@'+x.salePrice:'')).join('; '));if(packageText===null)return;let packages=[];if(packageText.trim()){for(const part of packageText.split(';')){const m=part.trim().match(/^(.+?)\s*=\s*(\d+)(?:\s*@\s*(\d+))?$/);if(!m||Number(m[2])<1){alert('Format salah. Contoh: renceng=10@18000; dus=100');return}packages.push({id:uid(),name:m[1].trim(),units:Number(m[2]),buy:true,sell:!!m[3],salePrice:m[3]?Number(m[3]):null})}}let price=Number(pr),cost=Number(co),barcode=b.trim();if(!n.trim()||!unit.trim()||!Number.isSafeInteger(price)||price<0||!Number.isSafeInteger(cost)||cost<0){alert('Nama dan satuan harus diisi, harga harus angka bulat 0 atau lebih.');return}if(barcode&&data.products.some(x=>x.id!==id&&String(x.barcode||'').trim()===barcode)){alert('Barcode sudah digunakan produk lain.');return}p.name=n.trim();p.price=price;p.cost=cost;p.minStock=Math.max(0,Number(prompt('Batas stok minimum',p.minStock||0))||0);p.expiryDate=ex.trim();p.barcode=barcode;p.unitName=unit.trim();p.category=cat.trim()||'Belum Dikelompokkan';p.isConsignment=isConsignment;p.supplierCost=supplierCost;p.bulkPricing=bulkPricing;p.packages=packages;persist()}
+function edit(id){
+ const p=data.products.find(x=>x.id===id);if(!p)return;
+ const n=prompt('Nama produk',p.name);if(n===null)return;
+ const pr=prompt('Harga jual per '+(p.unitName||'pcs')+' (angka bulat)',p.price);if(pr===null)return;
+ const b=prompt('Barcode (boleh kosong)',p.barcode||'');if(b===null)return;
+ const co=prompt('Harga modal rata-rata per '+(p.unitName||'pcs'),p.cost||0);if(co===null)return;
+ const ex=prompt('Tanggal expired (YYYY-MM-DD, boleh kosong)',p.expiryDate||'');if(ex===null)return;
+ const unit=prompt('Satuan stok terkecil (pcs/sachet/batang/botol)',p.unitName||'pcs');if(unit===null)return;
+ const cat=prompt('Kategori produk',p.category||'Belum Dikelompokkan');if(cat===null)return;
+ const isConsignment=confirm('Apakah produk ini barang titipan?');
+ let supplierCost=0;
+ if(isConsignment){
+   const rawSupplier=prompt('Setoran ke pemilik per '+(unit.trim()||p.unitName||'pcs'),String(p.supplierCost||0));
+   if(rawSupplier===null)return;
+   supplierCost=Number(rawSupplier);
+   if(!Number.isSafeInteger(supplierCost)||supplierCost<0){alert('Setoran pemilik harus berupa rupiah bulat 0 atau lebih. Data belum diubah.');return}
+ }
+ const bulkText=prompt('Harga khusus berdasarkan jumlah satuan. Format: jumlah=harga; contoh 3=1000; 6=1900',(p.bulkPricing||[]).map(x=>x.qty+'='+x.price).join('; '));if(bulkText===null)return;
+ const bulkPricing=[],tierQty=new Set();
+ if(bulkText.trim()){
+   for(const part of bulkText.split(';')){
+     const m=part.trim().match(/^(\\d+)\\s*=\\s*(\\d+)$/);
+     if(!m){alert('Format harga khusus salah. Contoh: 3=1000; 6=1900. Data belum diubah.');return}
+     const qty=Number(m[1]),price=Number(m[2]);
+     if(!Number.isSafeInteger(qty)||qty<2||!Number.isSafeInteger(price)||tierQty.has(qty)){alert('Jumlah harga khusus harus unik dan harga harus angka bulat yang aman. Data belum diubah.');return}
+     tierQty.add(qty);bulkPricing.push({qty,price});
+   }
+ }
+ const packageText=prompt('Kemasan pembelian/penjualan: nama=isi; kemasan yang bisa dijual beri harga @. Contoh: renceng=10@18000; dus=100',(p.packages||[]).map(x=>x.name+'='+x.units+(x.sell&&x.salePrice!==null?'@'+x.salePrice:'')).join('; '));if(packageText===null)return;
+ const packages=[],packageNames=new Set();
+ if(packageText.trim()){
+   for(const part of packageText.split(';')){
+     const m=part.trim().match(/^(.+?)\\s*=\\s*(\\d+)(?:\\s*@\\s*(\\d+))?$/);
+     if(!m){alert('Format kemasan salah. Contoh: renceng=10@18000; dus=100. Data belum diubah.');return}
+     const name=m[1].trim(),units=Number(m[2]),salePrice=m[3]===undefined?null:Number(m[3]),key=name.toLowerCase();
+     if(!name||packageNames.has(key)||!Number.isSafeInteger(units)||units<1||(salePrice!==null&&!Number.isSafeInteger(salePrice))){alert('Nama kemasan tidak boleh kosong/duplikat, isi dan harga harus angka bulat yang aman. Data belum diubah.');return}
+     packageNames.add(key);packages.push({id:uid(),name,units,buy:true,sell:salePrice!==null,salePrice});
+   }
+ }
+ const rawMin=prompt('Batas stok minimum (isi 0 untuk menonaktifkan)',String(p.minStock||0));if(rawMin===null)return;
+ const minStock=Number(rawMin),price=Number(pr),cost=Number(co),barcode=b.trim(),expiry=ex.trim();
+ if(!n.trim()||!unit.trim()||!Number.isSafeInteger(price)||price<0||!Number.isSafeInteger(cost)||cost<0){alert('Nama dan satuan harus diisi, harga jual dan modal harus angka bulat 0 atau lebih. Data belum diubah.');return}
+ if(!Number.isSafeInteger(minStock)||minStock<0){alert('Batas stok minimum harus bilangan bulat 0 atau lebih. Data belum diubah.');return}
+ if(expiry&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(expiry)){alert('Tanggal expired harus YYYY-MM-DD atau dikosongkan. Data belum diubah.');return}
+ if(expiry){const [y,mo,d]=expiry.split('-').map(Number),dt=new Date(y,mo-1,d);if(dt.getFullYear()!==y||dt.getMonth()!==mo-1||dt.getDate()!==d){alert('Tanggal expired tidak valid. Data belum diubah.');return}}
+ if(barcode&&data.products.some(x=>x.id!==id&&String(x.barcode||'').trim()===barcode)){alert('Barcode sudah digunakan produk lain. Data belum diubah.');return}
+ p.name=n.trim();p.price=price;p.cost=cost;p.minStock=minStock;p.expiryDate=expiry;p.barcode=barcode;p.unitName=unit.trim();p.category=cat.trim()||'Belum Dikelompokkan';p.isConsignment=isConsignment;p.supplierCost=supplierCost;p.bulkPricing=bulkPricing;p.packages=packages;
+ persist();
+}
 function removeP(id){let p=data.products.find(x=>x.id===id);if(confirm('Hapus '+p.name+'? Riwayat lama tetap tersimpan.')){data.products=data.products.filter(x=>x.id!==id);delete cart[id];persist()}}
 function renderDailyReport(){const today=localDay(),salesToday=data.sales.filter(s=>localDay(new Date(s.date))===today),revenue=salesToday.reduce((n,s)=>n+s.total,0),ownedItems=salesToday.flatMap(s=>s.items).filter(i=>!i.isConsignment),cost=ownedItems.reduce((n,i)=>n+(Number(i.cost)||0)*i.qty,0),ownedGross=ownedItems.reduce((n,i)=>n+(Number(i.subtotal)||0)-(Number(i.cost)||0)*i.qty,0),consignmentProfit=(data.consignments||[]).filter(x=>localDay(new Date(x.date))===today).reduce((n,x)=>n+(Number(x.profit)||0),0),expiredToday=(data.expiredRecords||[]).filter(x=>localDay(new Date(x.recordedAt))===today).reduce((n,x)=>n+(Number(x.loss)||0),0);$('dailyRevenue').textContent=money(revenue);$('dailyCost').textContent=money(cost);$('dailyProfit').textContent=money(ownedGross);$('dailyConsignmentProfit').textContent=money(consignmentProfit);$('dailyExpiredLoss').textContent=money(expiredToday);$('historyList').innerHTML=data.sales.slice().reverse().map(s=>`<div class="history"><div class="row between"><b>${esc(s.invoice)}</b><b>${money(s.total)}</b></div><div class="muted">${new Date(s.date).toLocaleString('id-ID')}</div><div class="muted">${s.items.map(i=>esc(i.name)+' × '+i.qty).join(', ')}</div></div>`).join('')||'<div class="empty">Belum ada transaksi.</div>'}
 function writeOff(id){
