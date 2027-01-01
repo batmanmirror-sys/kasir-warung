@@ -860,6 +860,7 @@ class PetOverlayService : Service() {
                         }
                     }
                 }
+            }
             return
         }
 
