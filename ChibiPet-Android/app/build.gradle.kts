@@ -18,6 +18,26 @@ android {
         ndk {
             abiFilters += setOf("arm64-v8a")
         }
+        externalNativeBuild {
+            cmake {
+                arguments += listOf(
+                    "-DESPEAK_NG_ROOT=${rootProject.projectDir.resolve("third_party/espeak-ng").absolutePath}",
+                    "-DENABLE_TESTS=OFF",
+                    "-DCOMPILE_INTONATIONS=OFF",
+                    "-DUSE_MBROLA=OFF",
+                    "-DUSE_LIBSONIC=OFF",
+                    "-DUSE_LIBPCAUDIO=OFF",
+                    "-DUSE_SPEECHPLAYER=OFF",
+                    "-DUSE_ASYNC=OFF"
+                )
+            }
+        }
+    }
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
