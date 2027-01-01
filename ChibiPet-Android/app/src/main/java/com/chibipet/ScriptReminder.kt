@@ -42,6 +42,7 @@ object ScriptReminderStore {
     }
 
     fun save(context: Context, items: List<ScriptReminder>) {
+        val previousIds = all(context).map { it.id }.toSet()
         val array = JSONArray()
         items.forEach { item ->
             array.put(JSONObject().put("id", item.id).put("hour", item.hour)
@@ -50,16 +51,10 @@ object ScriptReminderStore {
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, array.toString()).apply()
         val ids = items.map { it.id }.toSet()
-        allPendingIds(context).filter { it !in ids }.forEach { cancel(context, it) }
+        (previousIds - ids).forEach { cancel(context, it) }
         items.forEach { if (it.enabled) schedule(context, it) else cancel(context, it.id) }
     }
 
-    private fun allPendingIds(context: Context): Set<Int> =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "[]")
-            ?.let { raw -> runCatching {
-                val a = JSONArray(raw)
-                (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optInt("id")?.takeIf { id -> id != 0 } }.toSet()
-            }.getOrDefault(emptySet()) } ?: emptySet()
 
     fun schedule(context: Context, reminder: ScriptReminder) {
         if (!reminder.enabled || reminder.weekdays.isEmpty()) return
