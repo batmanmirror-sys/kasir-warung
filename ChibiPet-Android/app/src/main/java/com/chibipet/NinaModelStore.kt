@@ -17,6 +17,11 @@ class NinaModelStore(context: Context) {
         val ready: Boolean
     )
 
+    data class SpeechSynthesis(
+        val ipa: String,
+        val audio: NinaOnnxEngine.AudioResult
+    )
+
     private val appContext = context.applicationContext
     private val contextResolver = appContext.contentResolver
     private val directory = File(appContext.filesDir, "voice-models/nina-v3")
@@ -115,14 +120,19 @@ class NinaModelStore(context: Context) {
      * This does not switch the app's active TTS provider yet.
      */
     @Synchronized
-    fun synthesizeIndonesian(text: String): NinaOnnxEngine.AudioResult {
+    fun synthesizeIndonesianWithPhonemes(text: String): SpeechSynthesis {
         require(status().ready) {
             "Model Nina belum lengkap. Pasang file ONNX dan konfigurasi JSON terlebih dahulu."
         }
         val ipa = NinaEspeakPhonemizer(appContext).phonemizeIndonesian(text)
         val phonemeIds = NinaPhonemeEncoder.encodeIpa(ipa, configFile)
-        return NinaOnnxEngine.synthesizePcm(modelFile, phonemeIds)
+        val audio = NinaOnnxEngine.synthesizePcm(modelFile, phonemeIds)
+        return SpeechSynthesis(ipa, audio)
     }
+
+    @Synchronized
+    fun synthesizeIndonesian(text: String): NinaOnnxEngine.AudioResult =
+        synthesizeIndonesianWithPhonemes(text).audio
 
     @Synchronized
     fun delete() {
