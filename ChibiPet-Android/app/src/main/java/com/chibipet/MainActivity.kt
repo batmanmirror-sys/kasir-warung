@@ -359,9 +359,9 @@ class MainActivity : Activity() {
                                     val details = buildString {
                                         append(result.message)
                                         if (result.inputNames.isNotEmpty()) {
-                                            append("\\n\\nInput: ")
+                                            append("\n\nInput: ")
                                             append(result.inputNames.joinToString())
-                                            append("\\nOutput: ")
+                                            append("\nOutput: ")
                                             append(result.outputNames.joinToString())
                                         }
                                     }
