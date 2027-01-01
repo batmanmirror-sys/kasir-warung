@@ -306,8 +306,11 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 String title = view.getTitle();
-                pageTitle.setText(title == null || title.trim().isEmpty() ? "MISSAV" : title);
+                pageTitle.setText(isSecurityCheckTitle(title) ? "Pemeriksaan keamanan…" :
+                    (title == null || title.trim().isEmpty() ? "MISSAV" : title));
                 progress.setVisibility(View.GONE);
+                // Persist cookies after each completed navigation. Cloudflare may set
+                // session cookies during its challenge; the app does not bypass it.
                 CookieManager.getInstance().flush();
                 updateNavigationButtons();
             }
@@ -336,7 +339,11 @@ public class MainActivity extends Activity {
             }
             @Override
             public void onReceivedTitle(WebView view, String title) {
-                if (title != null && !title.trim().isEmpty()) pageTitle.setText(title);
+                if (isSecurityCheckTitle(title)) {
+                    pageTitle.setText("Pemeriksaan keamanan…");
+                } else if (title != null && !title.trim().isEmpty()) {
+                    pageTitle.setText(title);
+                }
             }
             @Override
             public void onShowCustomView(View view, CustomViewCallback callback) {
@@ -361,6 +368,16 @@ public class MainActivity extends Activity {
                 exitVideoFullscreen();
             }
         });
+    }
+
+    private boolean isSecurityCheckTitle(String title) {
+        if (title == null) return false;
+        String normalized = title.toLowerCase(java.util.Locale.ROOT);
+        return normalized.contains("just a moment")
+            || normalized.contains("checking your browser")
+            || normalized.contains("checking if the site")
+            || normalized.contains("verify you are human")
+            || normalized.contains("security check");
     }
 
     private void showHomeScreen() {
@@ -468,6 +485,25 @@ public class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle outState) {
         if (webView != null) webView.saveState(outState);
         super.onSaveInstanceState(outState);
+    }
+
+    @Override
+    protected void onPause() {
+        // Flush the WebView cookie store when the app leaves the foreground.
+        if (webView != null) CookieManager.getInstance().flush();
+        super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        if (webView != null) CookieManager.getInstance().flush();
+        super.onStop();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (webView != null) webView.onResume();
     }
 
     @Override
