@@ -2,6 +2,7 @@ package com.chibipet
 
 import java.io.File
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NinaPhonemeEncoderTest {
@@ -39,7 +40,7 @@ class NinaPhonemeEncoderTest {
                 NinaPhonemeEncoder.encodeIpa("aʔ", config)
                 throw AssertionError("Expected an unmapped IPA symbol to be rejected.")
             } catch (expected: IllegalArgumentException) {
-                assert(expected.message?.contains("tidak tersedia") == true)
+                assertTrue(expected.message?.contains("tidak tersedia") == true)
             }
         } finally {
             config.delete()
