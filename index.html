@@ -244,7 +244,7 @@ $('checkout').addEventListener('click',()=>{
  if(change>cashPart){alert('Kelebihan pembayaran harus berasal dari uang tunai. Periksa kembali jumlah QRIS dan tunai.');return}
  const invoice='KW-'+Date.now().toString().slice(-8),date=new Date().toISOString();
  const payments=method==='mixed'?[...(cashPart?[{method:'cash',amount:cashPart}]:[]),...(qrisPart?[{method:'qris',amount:qrisPart}]:[])]:[{method,amount:paid}];
- const customer=due>0?prompt('Nama pelanggan yang berutang?','Pelanggan'):null;
+ const customer=due>0?prompt('Nama pelanggan yang berutang?',''):null;if(due>0&&customer===null){alert('Transaksi dibatalkan. Keranjang tetap tersimpan.');return}if(due>0&&!customer.trim()){alert('Nama pelanggan wajib diisi jika pembayaran belum lunas. Transaksi dibatalkan; keranjang tetap tersimpan.');return}
  const stockBefore=items.map(i=>{const p=data.products.find(x=>x.id===i.id);return {p,stock:p.stock}});
  const oldSales=data.sales.length,oldConsignments=data.consignments.length,oldLogs=data.stockLogs.length,oldDebts=data.debts.length;
  items.forEach(i=>{const p=data.products.find(x=>x.id===i.id);if(!p.isConsignment)p.stock-=i.qty;data.stockLogs.push({id:uid(),productId:p.id,name:p.name,type:'sale',qty:p.isConsignment?0:-i.qty,note:'Penjualan '+invoice,date})});
