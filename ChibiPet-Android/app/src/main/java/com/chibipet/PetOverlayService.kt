@@ -33,6 +33,7 @@ import com.neethu.corelib.AvatarConfig
 import com.neethu.corelib.AvatarState
 import java.util.Locale
 import java.io.File
+import java.util.concurrent.Executors
 import kotlin.random.Random
 
 class PetOverlayService : Service() {
@@ -127,6 +128,10 @@ class PetOverlayService : Service() {
     private var builtInAnimationCount = 0
     private var wasPlaying = false
     private var speechOutput: TextToSpeech? = null
+    private lateinit var ninaModelStore: NinaModelStore
+    private val ninaSpeechExecutor = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "chibi-nina-speech").apply { isDaemon = true }
+    }
     private var lastTouchResponseAt = 0L
     private var speechReady = false
     private var pendingSpeechResponse: PetResponse? = null
@@ -172,6 +177,7 @@ class PetOverlayService : Service() {
         super.onCreate()
         characters = CharacterRepository(this)
         characterMemories = CharacterMemoryRepository(this)
+        ninaModelStore = NinaModelStore(this)
         startAsForeground()
         speechOutput = TextToSpeech(this) { status ->
             speechReady = status == TextToSpeech.SUCCESS
@@ -713,7 +719,7 @@ class PetOverlayService : Service() {
         dispatchResponse(PetResponses.touch(active))
     }
 
-    private var responseSequence = 0
+    @Volatile private var responseSequence = 0
 
     /** Applies speech, facial expression, and reaction as one response transaction. */
     private fun dispatchResponse(response: PetResponse) {
@@ -722,10 +728,52 @@ class PetOverlayService : Service() {
         if (pet != null) pet.playReaction(response.expression) else setVrmExpression(response.expression)
         showBubble(response.speech)
         if (response.speech.isBlank()) return
+        val ninaReady = runCatching { ninaModelStore.status().ready }.getOrDefault(false)
+        if (ninaReady) {
+            // Prefer installed Nina for character dialogue; inference and playback
+            // run off-main while the same response drives the character's mouth state.
+            val voiceStyle = CharacterPersonality.voiceStyle(characters.active())
+            ninaSpeechExecutor.execute {
+                if (sequence != responseSequence) return@execute
+                val audio = runCatching { ninaModelStore.synthesizeIndonesian(response.speech) }
+                if (sequence != responseSequence) return@execute
+                if (audio.isFailure) {
+                    Log.e(TAG, "Nina synthesis failed; using Android TTS fallback.", audio.exceptionOrNull())
+                    petView?.post {
+                        if (sequence == responseSequence && speechReady) {
+                            speechOutput?.setPitch(voiceStyle.pitch)
+                            speechOutput?.setSpeechRate(voiceStyle.speechRate)
+                            speechOutput?.speak(response.speech, TextToSpeech.QUEUE_FLUSH, null, "chibi_response_fallback_$sequence")
+                        } else if (sequence == responseSequence) {
+                            if (pet != null) pet.setExpression(response.restingExpression)
+                            else setVrmExpression(response.restingExpression)
+                            avatar3d?.controller?.setBreathSpeaking(false)
+                        }
+                    }
+                    return@execute
+                }
+                petView?.post {
+                    if (sequence == responseSequence) {
+                        if (pet != null) pet.setExpression(ChibiCharacterView.Expression.TALKING)
+                        else setVrmExpression(ChibiCharacterView.Expression.TALKING)
+                        avatar3d?.controller?.setBreathSpeaking(true)
+                    }
+                }
+                val playback = runCatching { NinaAudioPlayer.playBlocking(audio.getOrThrow()) }
+                if (playback.isFailure) Log.e(TAG, "Nina playback failed.", playback.exceptionOrNull())
+                petView?.post {
+                    if (sequence == responseSequence) {
+                        if (pet != null) pet.setExpression(response.restingExpression)
+                        else setVrmExpression(response.restingExpression)
+                        avatar3d?.controller?.setBreathSpeaking(false)
+                    }
+                }
+            }
+            return
+        }
+
         if (!speechReady) {
-            // TTS initialization is asynchronous. Keep the whole latest response,
-            // not just its text, so the first interaction gets the same synchronized
-            // expression and speaking animation when the engine becomes ready.
+            // Nina is not installed yet and Android TTS is still initializing.
             pendingSpeechResponse = response
             return
         }
@@ -776,6 +824,7 @@ class PetOverlayService : Service() {
         speechOutput?.stop()
         speechOutput?.shutdown()
         speechOutput = null
+        ninaSpeechExecutor.shutdownNow()
         try { unregisterReceiver(eventReceiver) } catch (_:Exception) {}
         petView?.let { try { windowManager.removeView(it) } catch (_:Exception) {} }
         petView=null
