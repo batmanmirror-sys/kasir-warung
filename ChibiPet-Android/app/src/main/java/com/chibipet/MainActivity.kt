@@ -92,7 +92,19 @@ class MainActivity : Activity() {
         }
         val reminders = Button(this).apply {
             text = "⏰ Jadwal pengingat suara"
-            setOnClickListener { showScriptReminders() }
+            setOnClickListener {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    !getSystemService(android.app.AlarmManager::class.java).canScheduleExactAlarms()) {
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle("Izin jadwal alarm")
+                        .setMessage("Izinkan Chibi Pet menjadwalkan alarm agar pengingat berbunyi mendekati waktu yang kamu pilih.")
+                        .setNegativeButton("Nanti", null)
+                        .setPositiveButton("Buka pengaturan") { _, _ ->
+                            startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                Uri.parse("package:$packageName")))
+                        }.show()
+                } else showScriptReminders()
+            }
         }
         val voice = Button(this).apply {
             text = "🎙 Perintah suara"
@@ -143,7 +155,11 @@ class MainActivity : Activity() {
         if (intent?.getBooleanExtra(EXTRA_START_VOICE, false) == true) window.decorView.post { startVoiceInput() }
     }
 
-    override fun onResume() { super.onResume(); if (::characters.isInitialized) refreshCharacterInfo() }
+    override fun onResume() {
+        super.onResume()
+        if (::characters.isInitialized) refreshCharacterInfo()
+        ScriptReminderStore.rescheduleAll(this)
+    }
 
     private fun refreshCharacterInfo() {
         if (!::characterGallery.isInitialized) return
