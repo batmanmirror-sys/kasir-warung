@@ -92,7 +92,7 @@ function qty(id,d){
  renderCart();
 }
 function renderCart(){$('cart').innerHTML=Object.entries(cart).map(([id,v])=>{let p=data.products.find(x=>x.id===id),q=typeof v==='number'?v:v.qty,sub=typeof v==='number'?p.price*q:v.subtotal;return p?`<div class="product"><div class="info"><div class="name">${esc(p.name)}</div><div class="muted">${q} ${esc(p.unitName||'pcs')} = ${money(sub)}</div></div><div class="qty"><button onclick="qty('${id}',-1)">−</button><span>${q}</span><button onclick="qty('${id}',1)">+</button></div></div>`:''}).join('')||'<div class="empty">Keranjang masih kosong.</div>';$('total').textContent=money(sum());$('bottomTotal').textContent=money(sum());$('change').textContent=money(Math.max(0,(Number($('paid').value)||0)-sum()))}
-function renderInventory(){$('count').textContent=data.products.length+' produk';$('inventory').innerHTML=data.products.map(p=>{const packages=(p.packages||[]).slice().sort((a,b)=>b.units-a.units);let remaining=p.stock,levels=packages.map(x=>{const full=Math.floor(remaining/x.units);remaining%=x.units;return full+' '+esc(x.name)});return `<div class="product"><div class="info"><div class="name">${esc(p.name)}</div>${p.minStock>0&&p.stock<=p.minStock?`<div class="muted" style="color:#dc2626 !important;font-weight:800">⚠ STOK MENIPIS — batas minimum ${p.minStock} ${esc(p.unitName||'pcs')}</div>`:''}<div class="muted">Kategori ${esc(p.category||'Belum Dikelompokkan')} • Modal ${money(p.cost||0)}/${esc(p.unitName||'pcs')} • Jual ${money(p.price)}/${esc(p.unitName||'pcs')} • barcode ${esc(p.barcode||'—')}</div><b>Stok total: ${p.stock} ${esc(p.unitName||'pcs')}</b><div class="muted">Stok kemasan (estimasi): ${levels.join(' • ')} • Satuan lepas: ${remaining} • Expired: ${p.expiryDate?esc(p.expiryDate):'Belum diisi'}</div></div><div style="display:grid;gap:5px"><button class="primary small" onclick="buyStock('${p.id}')">Stok masuk</button><button class="secondary small" onclick="writeOff('${p.id}')">Catat expired</button><button class="secondary small" onclick="setMinStock('${p.id}')">Atur batas minimum</button><button class="secondary small" onclick="adjust('${p.id}')">Ubah stok</button><button class="secondary small" onclick="edit('${p.id}')">Edit</button><button class="danger small" onclick="removeP('${p.id}')">Hapus</button></div></div>`}).join('')||'<div class="empty">Belum ada produk.</div>'}
+function renderInventory(){$('count').textContent=data.products.length+' produk';$('inventory').innerHTML=data.products.map(p=>{const packages=(p.packages||[]).slice().sort((a,b)=>b.units-a.units);let remaining=p.stock,levels=packages.map(x=>{const full=Math.floor(remaining/x.units);remaining%=x.units;return full+' '+esc(x.name)});return `<div class="product"><div class="info"><div class="name">${esc(p.name)}</div>${p.minStock>0&&p.stock<=p.minStock?`<div class="muted" style="color:#dc2626 !important;font-weight:800">⚠ STOK MENIPIS — batas minimum ${p.minStock} ${esc(p.unitName||'pcs')}</div>`:''}<div class="muted">Kategori ${esc(p.category||'Belum Dikelompokkan')} • Modal ${money(p.cost||0)}/${esc(p.unitName||'pcs')} • Jual ${money(p.price)}/${esc(p.unitName||'pcs')} • barcode ${esc(p.barcode||'—')}</div><b>Stok total: ${p.stock} ${esc(p.unitName||'pcs')}</b><div class="muted">Nilai aset produk: ${p.isConsignment?'Barang titipan — bukan aset warung':money((Number(p.stock)||0)*(Number(p.cost)||0))}</div><div class="muted">Stok kemasan (estimasi): ${levels.join(' • ')} • Satuan lepas: ${remaining} • Expired: ${p.expiryDate?esc(p.expiryDate):'Belum diisi'}</div></div><div style="display:grid;gap:5px"><button class="primary small" onclick="buyStock('${p.id}')">Stok masuk</button><button class="secondary small" onclick="writeOff('${p.id}')">Catat expired</button><button class="secondary small" onclick="setMinStock('${p.id}')">Atur batas minimum</button><button class="secondary small" onclick="adjust('${p.id}')">Ubah stok</button><button class="primary small" onclick="editPrice('${p.id}')">Ubah harga</button><button class="secondary small" onclick="edit('${p.id}')">Edit data</button><button class="danger small" onclick="removeP('${p.id}')">Hapus</button></div></div>`}).join('')||'<div class="empty">Belum ada produk.</div>'}
 function buyStock(id){
  const p=data.products.find(x=>x.id===id);if(!p)return;
  if(p.isConsignment){alert('Barang titipan tidak memakai stok milik warung.');return}
@@ -141,6 +141,23 @@ function adjust(id){
  data.stockLogs.push({id:uid(),productId:p.id,name:p.name,type:'adjustment',qty:delta,beforeStock,afterStock:counted,note,date:new Date().toISOString()});
  if(!persist())return;
  alert('Koreksi stok tersimpan.\nStok sebelumnya: '+beforeStock+'\nStok hasil hitung: '+counted+'\nSelisih: '+(delta>0?'+':'')+delta+' '+(p.unitName||'pcs'));
+}
+function editPrice(id){
+ const p=data.products.find(x=>x.id===id);if(!p)return;
+ const unit=p.unitName||'pcs';
+ const rawCost=prompt('Modal baru per '+unit+' untuk '+p.name+' (Rp). Nilai aset stok tersisa akan dihitung ulang.',String(p.cost||0));
+ if(rawCost===null)return;
+ const cost=Number(rawCost.trim());
+ if(!/^\d+$/.test(rawCost.trim())||!Number.isSafeInteger(cost)||cost<0){alert('Modal harus berupa angka rupiah bulat 0 atau lebih. Harga belum diubah.');return}
+ const rawPrice=prompt('Harga jual baru per '+unit+' untuk '+p.name+' (Rp)',String(p.price||0));
+ if(rawPrice===null)return;
+ const price=Number(rawPrice.trim());
+ if(!/^\d+$/.test(rawPrice.trim())||!Number.isSafeInteger(price)||price<0){alert('Harga jual harus berupa angka rupiah bulat 0 atau lebih. Harga belum diubah.');return}
+ const oldCost=Number(p.cost)||0,oldPrice=Number(p.price)||0,oldAsset=(Number(p.stock)||0)*oldCost,newAsset=(Number(p.stock)||0)*cost;
+ if(!Number.isSafeInteger(oldAsset)||!Number.isSafeInteger(newAsset)){alert('Nilai aset melebihi batas angka aman. Harga tidak diubah.');return}
+ p.cost=cost;p.price=price;
+ if(!persist())return;
+ alert('Harga '+p.name+' berhasil diperbarui.\nModal: '+money(oldCost)+' → '+money(cost)+' per '+unit+'\nHarga jual: '+money(oldPrice)+' → '+money(price)+' per '+unit+'\nNilai aset stok tersisa: '+money(oldAsset)+' → '+money(newAsset));
 }
 function edit(id){
  const p=data.products.find(x=>x.id===id);if(!p)return;
