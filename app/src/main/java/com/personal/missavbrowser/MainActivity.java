@@ -35,6 +35,8 @@ public class MainActivity extends Activity {
     private LinearLayout toolbar;
     private TextView pageTitle;
     private ProgressBar progress;
+    private Button backButton;
+    private Button forwardButton;
     private WebView webView;
     private View errorPanel;
     private View fullscreenView;
@@ -73,14 +75,14 @@ public class MainActivity extends Activity {
         toolbar.setBackgroundColor(Color.rgb(24, 24, 24));
 
         Button home = makeButton("⌂", "Beranda");
-        Button back = makeButton("‹", "Kembali");
-        Button forward = makeButton("›", "Maju");
+        backButton = makeButton("‹", "Kembali");
+        forwardButton = makeButton("›", "Maju");
         Button reload = makeButton("⟳", "Muat ulang");
         Button menu = makeButton("⋮", "Menu");
 
         toolbar.addView(home, new LinearLayout.LayoutParams(0, dp(44), 1));
-        toolbar.addView(back, new LinearLayout.LayoutParams(0, dp(44), 1));
-        toolbar.addView(forward, new LinearLayout.LayoutParams(0, dp(44), 1));
+        toolbar.addView(backButton, new LinearLayout.LayoutParams(0, dp(44), 1));
+        toolbar.addView(forwardButton, new LinearLayout.LayoutParams(0, dp(44), 1));
         toolbar.addView(reload, new LinearLayout.LayoutParams(0, dp(44), 1));
         toolbar.addView(menu, new LinearLayout.LayoutParams(0, dp(44), 1));
 
@@ -117,8 +119,8 @@ public class MainActivity extends Activity {
         setContentView(root);
 
         home.setOnClickListener(v -> webView.loadUrl(HOME_URL));
-        back.setOnClickListener(v -> goBack());
-        forward.setOnClickListener(v -> {
+        backButton.setOnClickListener(v -> goBack());
+        forwardButton.setOnClickListener(v -> {
             if (webView.canGoForward()) webView.goForward();
             updateNavigationButtons();
         });
@@ -315,7 +317,11 @@ public class MainActivity extends Activity {
     }
 
     private void updateNavigationButtons() {
-        // The WebView keeps its own history; navigation controls re-check it on each tap.
+        if (webView == null) return;
+        if (backButton != null) backButton.setEnabled(webView.canGoBack());
+        if (forwardButton != null) forwardButton.setEnabled(webView.canGoForward());
+        if (backButton != null) backButton.setAlpha(webView.canGoBack() ? 1f : 0.45f);
+        if (forwardButton != null) forwardButton.setAlpha(webView.canGoForward() ? 1f : 0.45f);
     }
 
     private Button makeButton(String label, String description) {
