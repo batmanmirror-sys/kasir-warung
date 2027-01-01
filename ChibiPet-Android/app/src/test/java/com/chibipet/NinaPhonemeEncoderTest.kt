@@ -31,6 +31,21 @@ class NinaPhonemeEncoderTest {
         }
     }
 
+    @Test
+    fun rejectsUnmappedNonWhitespaceIpaInsteadOfSilentlyDroppingIt() {
+        val config = configFile("""{"num_symbols":256,"phoneme_id_map":{"a":[10]}}""")
+        try {
+            try {
+                NinaPhonemeEncoder.encodeIpa("aʔ", config)
+                throw AssertionError("Expected an unmapped IPA symbol to be rejected.")
+            } catch (expected: IllegalArgumentException) {
+                assert(expected.message?.contains("tidak tersedia") == true)
+            }
+        } finally {
+            config.delete()
+        }
+    }
+
     private fun configFile(json: String): File =
         File.createTempFile("nina-config", ".json").apply { writeText(json) }
 }
