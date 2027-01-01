@@ -962,7 +962,7 @@ class PetOverlayService : Service() {
     companion object {
         private const val TAG = "ChibiPetOverlay"
         private const val OVERLAY_WATCHDOG_INTERVAL_MS = 5_000L
-        const val ACTION_CHARACTER_CHANGED="com.chibipet.CHARACTER_CHANGED"
+        const val ACTION_SCRIPT_REMINDER = "com.chibipet.SCRIPT_REMINDER"\n        const val EXTRA_SCRIPT_MESSAGE = "script_message"\n        const val ACTION_CHARACTER_CHANGED="com.chibipet.CHARACTER_CHANGED"
         const val ACTION_MOTION_MODE_CHANGED = "com.chibipet.MOTION_MODE_CHANGED"
         private const val MOTION_PREFS = "chibi_pet_motion_prefs"
         private const val MOTION_MODE_KEY = "mode"
