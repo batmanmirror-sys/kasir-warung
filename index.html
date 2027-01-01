@@ -118,10 +118,17 @@ function writeOff(id){
  const qText=prompt('Jumlah '+p.name+' yang expired (stok tersedia '+p.stock+')','1');if(qText===null)return;
  const qty=Number(qText);if(!Number.isSafeInteger(qty)||qty<1||qty>p.stock){alert('Jumlah harus 1 sampai '+p.stock+'.');return}
  const date=prompt('Tanggal expired (YYYY-MM-DD)',p.expiryDate||'');if(date===null)return;
+ const parsed=/^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(date.trim());
+ if(!parsed){alert('Tanggal harus memakai format YYYY-MM-DD yang valid. Stok belum diubah.');return}
+ const dt=new Date(Number(parsed[1]),Number(parsed[2])-1,Number(parsed[3]));
+ if(dt.getFullYear()!==Number(parsed[1])||dt.getMonth()!==Number(parsed[2])-1||dt.getDate()!==Number(parsed[3])){alert('Tanggal expired tidak valid. Stok belum diubah.');return}
  const cost=Number(p.cost)||0,loss=cost*qty;
+ if(!Number.isSafeInteger(loss)){alert('Nilai kerugian melebihi batas angka aman. Stok belum diubah.');return}
  if(!confirm('Catat '+qty+' '+p.name+' sebagai barang expired?\\nKerugian modal: '+money(loss)+'\\nStok akan dikurangi.'))return;
- p.stock-=qty;data.stockLogs.push({id:uid(),productId:p.id,name:p.name,type:'expired',qty:-qty,note:'Barang expired',date:new Date().toISOString()});data.expiredRecords=data.expiredRecords||[];
- data.expiredRecords.push({id:uid(),productId:p.id,name:p.name,qty,cost,loss,expiryDate:date,recordedAt:new Date().toISOString()});persist();
+ p.stock-=qty;data.stockLogs.push({id:uid(),productId:p.id,name:p.name,type:'expired',qty:-qty,note:'Barang expired',date:new Date().toISOString()});
+ data.expiredRecords=data.expiredRecords||[];
+ data.expiredRecords.push({id:uid(),productId:p.id,name:p.name,qty,cost,loss,expiryDate:date.trim(),recordedAt:new Date().toISOString()});
+ persist();
 }
 function renderExpired(){
  const products=data.products.filter(p=>p.stock>0);
