@@ -81,7 +81,8 @@ $('mergeBackup').addEventListener('click',()=>{
     if(dst){dst.name=src.name;dst.price=src.price;dst.cost=Number(src.cost)||0;dst.expiryDate=src.expiryDate||'';dst.barcode=src.barcode||'';dst.packType=src.packType||'';dst.packSize=Number(src.packSize)||0;dst.stock=src.stock;matched++;}
     else{data.products.push({...src});added++;}
   }
-  const expiredSeen=new Set((data.expiredRecords||[]).map(x=>x.id));for(const record of (incoming.expiredRecords||[])){if(record&&typeof record.id==='string'&&!expiredSeen.has(record.id)){data.expiredRecords=data.expiredRecords||[];data.expiredRecords.push(record);expiredSeen.add(record.id)}}data.expiredRecords=(data.expiredRecords||[]).sort((a,b)=>Date.parse(a.recordedAt||0)-Date.parse(b.recordedAt||0));\n  const seen=new Set(data.sales.map(s=>s.invoice));
+  const expiredSeen=new Set((data.expiredRecords||[]).map(x=>x.id));for(const record of (incoming.expiredRecords||[])){if(record&&typeof record.id==='string'&&!expiredSeen.has(record.id)){data.expiredRecords=data.expiredRecords||[];data.expiredRecords.push(record);expiredSeen.add(record.id)}}data.expiredRecords=(data.expiredRecords||[]).sort((a,b)=>Date.parse(a.recordedAt||0)-Date.parse(b.recordedAt||0));
+  const seen=new Set(data.sales.map(s=>s.invoice));
   for(const sale of incoming.sales){if(!seen.has(sale.invoice)){data.sales.push(sale);seen.add(sale.invoice)}}
   data.sales.sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));cart={};
   if(persist()){lastBackupSeq=candidate.backupSeq;lastBackupAt=candidate.exportedAt||lastBackupAt;try{localStorage.setItem(BACKUP_SEQ_KEY,String(lastBackupSeq));if(lastBackupAt)localStorage.setItem(BACKUP_KEY,lastBackupAt)}catch(e){}candidate=null;$('restoreFile').value='';alert('Backup berhasil digabungkan. Kode terakhir: KW-'+String(lastBackupSeq).padStart(4,'0')+'. '+matched+' stok produk diperbarui, '+added+' produk ditambahkan, '+incomingSales.length+' transaksi baru masuk.')}else data=previous;
