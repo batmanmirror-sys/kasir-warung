@@ -13,6 +13,11 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1"
+        // This personal build targets the user's 64-bit Android device.
+        // Avoid bundling unused 32-bit and emulator native runtimes.
+        ndk {
+            abiFilters += setOf("arm64-v8a")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
