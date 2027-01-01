@@ -399,7 +399,6 @@ class MainActivity : Activity() {
                             }, "nina-voice-test").start()
                         }
                     }
-                    }
                 }
             }
             .setNegativeButton("Tutup", null)
@@ -432,7 +431,7 @@ class MainActivity : Activity() {
         result.onSuccess {
             val status = ninaModelStore.status()
             val detail = when {
-                status.ready -> "Kedua file Nina v3 berhasil disalin dan lolos pemeriksaan dasar. Jalankan pemeriksaan mesin ONNX; frontend fonem dan sintesis audio masih dalam tahap integrasi."
+                status.ready -> "Kedua file Nina v3 berhasil disalin dan lolos pemeriksaan checksum. Kamu bisa menjalankan pemeriksaan ONNX atau mencoba suara Nina."
                 isModel -> "File ONNX tersimpan. Selanjutnya pilih file konfigurasi .json."
                 else -> "File JSON tersimpan. Selanjutnya pilih model .onnx."
             }
