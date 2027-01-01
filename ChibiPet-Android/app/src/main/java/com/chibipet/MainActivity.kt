@@ -527,7 +527,7 @@ class MainActivity : Activity() {
         val repeatButton = Button(this).apply {
             text = "Ulangi kalimat: $repeatCount kali"
             setOnClickListener {
-                val choices = arrayOf("1 kali", "2 kali", "3 kali")
+                val choices = arrayOf("1 kali", "2 kali", "3 kali", "4 kali", "5 kali")
                 AlertDialog.Builder(this@MainActivity).setTitle("Pengulangan kalimat")
                     .setSingleChoiceItems(choices, repeatCount - 1) { dialog, which ->
                         repeatCount = which + 1
