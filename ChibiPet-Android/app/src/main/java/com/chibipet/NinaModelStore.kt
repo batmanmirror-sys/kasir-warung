@@ -117,7 +117,7 @@ class NinaModelStore(context: Context) {
     /**
      * Full offline synthesis path for callers running on a worker thread:
      * Indonesian text -> eSpeak IPA -> Nina token IDs -> ONNX PCM.
-     * This does not switch the app's active TTS provider yet.
+     * The overlay service uses this path for character dialogue and its viseme track.
      */
     @Synchronized
     fun synthesizeIndonesianWithPhonemes(text: String): SpeechSynthesis {
