@@ -8,6 +8,7 @@ import android.speech.SpeechRecognizer
 import android.speech.RecognitionListener
 import android.speech.tts.TextToSpeech
 import android.app.AlertDialog
+import android.app.TimePickerDialog
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -89,6 +90,10 @@ class MainActivity : Activity() {
             text = "⚙ Gerakan avatar"
             setOnClickListener { showMotionSettings() }
         }
+        val reminders = Button(this).apply {
+            text = "⏰ Jadwal pengingat suara"
+            setOnClickListener { showScriptReminders() }
+        }
         val voice = Button(this).apply {
             text = "🎙 Perintah suara"
             setOnClickListener { startVoiceInput() }
@@ -127,7 +132,7 @@ class MainActivity : Activity() {
             text = "Akses notifikasi diperlukan Android untuk membaca sesi media. Izin sistem ini secara teknis juga memberi akses ke notifikasi, tetapi Chibi Pet tidak membaca atau menyimpan isi notifikasi. Aplikasi hanya mengambil status pemutaran dan judul media; tidak merekam audio. Data karakter saat ini disimpan lokal di perangkat."
             textSize = 13f; gravity = Gravity.CENTER; setPadding(0, dp(18), 0, 0)
         }
-        listOf(title, intro, galleryTitle, galleryHint, characterGallery, newCharacter, memories, breed, jogress, customize, movement, voice, ninaVoice, accessibilityPermission, permission, mediaPermission, mediaTitleSettings, start, stop, note).forEach(layout::addView)
+        listOf(title, intro, galleryTitle, galleryHint, characterGallery, newCharacter, memories, breed, jogress, customize, movement, reminders, voice, ninaVoice, accessibilityPermission, permission, mediaPermission, mediaTitleSettings, start, stop, note).forEach(layout::addView)
         ScrollView(this).apply { addView(layout) }.also { setContentView(it) }; refreshCharacterInfo()
         if (intent.getBooleanExtra(EXTRA_START_VOICE, false)) window.decorView.post { startVoiceInput() }
     }
@@ -450,6 +455,108 @@ class MainActivity : Activity() {
                 .setPositiveButton("OK", null).show()
         }
     }
+
+    private fun showScriptReminders() {
+        val items = ScriptReminderStore.all(this).sortedWith(compareBy<ScriptReminder> { it.hour }.thenBy { it.minute })
+        val labels = items.map { item ->
+            val days = if (item.weekdays.size == 7) "Setiap hari" else
+                item.weekdays.sorted().joinToString { day -> arrayOf("Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab")[day - 1] }
+            "%02d:%02d  •  %s  •  %s".format(item.hour, item.minute, if (item.enabled) "Aktif" else "Nonaktif", days) +
+                "\n" + item.message
+        }.toTypedArray()
+        val options = labels.toMutableList().apply { add("＋ Tambah pengingat") }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Jadwal pengingat suara")
+            .setItems(options) { _, which ->
+                if (which == items.size) editScriptReminder(null)
+                else showReminderActions(items[which])
+            }
+            .setNegativeButton("Tutup", null)
+            .show()
+    }
+
+    private fun showReminderActions(item: ScriptReminder) {
+        val actions = arrayOf("Edit", if (item.enabled) "Nonaktifkan" else "Aktifkan", "Hapus")
+        AlertDialog.Builder(this).setTitle("%02d:%02d".format(item.hour, item.minute))
+            .setItems(actions) { _, which ->
+                when (which) {
+                    0 -> editScriptReminder(item)
+                    1 -> {
+                        ScriptReminderStore.save(this, ScriptReminderStore.all(this).map {
+                            if (it.id == item.id) it.copy(enabled = !it.enabled) else it
+                        })
+                        showScriptReminders()
+                    }
+                    2 -> AlertDialog.Builder(this).setMessage("Hapus pengingat ini?")
+                        .setNegativeButton("Batal", null)
+                        .setPositiveButton("Hapus") { _, _ ->
+                            ScriptReminderStore.save(this, ScriptReminderStore.all(this).filterNot { it.id == item.id })
+                            showScriptReminders()
+                        }.show()
+                }
+            }.show()
+    }
+
+    private fun editScriptReminder(existing: ScriptReminder?) {
+        val message = EditText(this).apply {
+            hint = "Kalimat yang akan diucapkan Chibi Pet"
+            minLines = 2
+            maxLines = 5
+            setText(existing?.message.orEmpty())
+        }
+        var hour = existing?.hour ?: 8
+        var minute = existing?.minute ?: 0
+        var weekdays = existing?.weekdays?.toMutableSet() ?: (1..7).toMutableSet()
+        val timeButton = Button(this).apply { text = "Waktu: %02d:%02d".format(hour, minute) }
+        timeButton.setOnClickListener {
+            TimePickerDialog(this, { _, h, m ->
+                hour = h; minute = m
+                timeButton.text = "Waktu: %02d:%02d".format(hour, minute)
+            }, hour, minute, true).show()
+        }
+        val dayButton = Button(this).apply { text = reminderDaysLabel(weekdays) }
+        dayButton.setOnClickListener {
+            val names = arrayOf("Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu")
+            val selected = BooleanArray(7) { (it + 1) in weekdays }
+            AlertDialog.Builder(this@MainActivity).setTitle("Ulangi pada hari")
+                .setMultiChoiceItems(names, selected) { _, which, checked ->
+                    if (checked) weekdays.add(which + 1) else weekdays.remove(which + 1)
+                }
+                .setPositiveButton("Simpan hari") { _, _ -> dayButton.text = reminderDaysLabel(weekdays) }
+                .setNegativeButton("Batal", null).show()
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(message)
+            addView(timeButton)
+            addView(dayButton)
+        }
+        AlertDialog.Builder(this).setTitle(if (existing == null) "Pengingat baru" else "Edit pengingat")
+            .setView(content)
+            .setNegativeButton("Batal", null)
+            .setPositiveButton("Simpan") { _, _ ->
+                val text = message.text.toString().trim()
+                if (text.isBlank() || weekdays.isEmpty()) {
+                    AlertDialog.Builder(this).setMessage("Isi kalimat dan pilih minimal satu hari.")
+                        .setPositiveButton("OK", null).show()
+                } else {
+                    val current = ScriptReminderStore.all(this).toMutableList()
+                    val item = ScriptReminder(
+                        existing?.id ?: (System.currentTimeMillis() % Int.MAX_VALUE).toInt().coerceAtLeast(1),
+                        hour, minute, text, existing?.enabled ?: true, weekdays.toSet()
+                    )
+                    current.removeAll { it.id == item.id }
+                    current.add(item)
+                    ScriptReminderStore.save(this, current)
+                    showScriptReminders()
+                }
+            }.show()
+    }
+
+    private fun reminderDaysLabel(days: Set<Int>): String =
+        if (days.size == 7) "Setiap hari" else
+            days.sorted().joinToString { day -> arrayOf("Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab")[day - 1] }
 
     private fun showMotionSettings() {
         val prefs = getSharedPreferences("chibi_pet_motion_prefs", MODE_PRIVATE)
