@@ -366,6 +366,7 @@ class MainActivity : Activity() {
                                 }
                             }, "nina-onnx-verify").start()
                         }
+                    }
                     4 -> {
                         if (!ninaModelStore.status().ready) {
                             AlertDialog.Builder(this)
