@@ -178,7 +178,7 @@ class PetOverlayService : Service() {
         ensurePetVisible()
         if (intent?.action == ACTION_SCRIPT_REMINDER) {
             val message = intent.getStringExtra(EXTRA_SCRIPT_MESSAGE)?.trim().orEmpty()
-            val repeatCount = intent.getIntExtra(EXTRA_SCRIPT_REPEAT_COUNT, 2).coerceIn(1, 3)
+            val repeatCount = intent.getIntExtra(EXTRA_SCRIPT_REPEAT_COUNT, 2).coerceIn(1, 5)
             if (message.isNotEmpty()) {
                 mainHandler.post {
                     dispatchResponse(PetResponse(
@@ -801,7 +801,7 @@ class PetOverlayService : Service() {
 
     /** Applies speech, facial expression, and reaction as one response transaction. */
     private fun dispatchResponse(response: PetResponse, repeatCount: Int = 1) {
-        val repetitions = repeatCount.coerceIn(1, 3)
+        val repetitions = repeatCount.coerceIn(1, 5)
         val pet = character
         val sequence = ++responseSequence
         if (pet != null) pet.playReaction(response.expression) else setVrmExpression(response.expression)
