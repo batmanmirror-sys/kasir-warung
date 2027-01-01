@@ -7,6 +7,7 @@ on:
       - chibi-pet
     paths:
       - "ChibiPet-Android/**"
+      - ".github/workflows/build-chibi-pet.yml"
 
 permissions:
   contents: read
@@ -27,6 +28,13 @@ jobs:
           ref: feature/transparent-avatar-surface
           path: AIAvatar-SDK
 
+      - name: Checkout pinned eSpeak NG source
+        uses: actions/checkout@v4
+        with:
+          repository: espeak-ng/espeak-ng
+          ref: dd0b123d39750baf8935893ee0b63220ddaa4abb
+          path: ChibiPet-Android/third_party/espeak-ng
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -38,6 +46,20 @@ jobs:
         with:
           gradle-version: "8.13"
 
+      - name: Build eSpeak NG phoneme data
+        run: |
+          cmake -S ChibiPet-Android/third_party/espeak-ng -B /tmp/espeak-ng-data \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DENABLE_TESTS=OFF \
+            -DUSE_MBROLA=OFF \
+            -DUSE_LIBSONIC=OFF \
+            -DUSE_LIBPCAUDIO=OFF \
+            -DUSE_SPEECHPLAYER=OFF \
+            -DUSE_ASYNC=OFF
+          cmake --build /tmp/espeak-ng-data --target data --parallel 2
+          mkdir -p ChibiPet-Android/app/src/main/res/raw
+          (cd /tmp/espeak-ng-data && zip -q -r "$GITHUB_WORKSPACE/ChibiPet-Android/app/src/main/res/raw/espeakdata.zip" espeak-ng-data)
+
       - name: Publish SDK to local Maven repository
         working-directory: AIAvatar-SDK
         run: VERSION=f51f47f ./gradlew :corelib:publishReleasePublicationToMavenLocal --no-daemon
@@ -45,6 +67,7 @@ jobs:
       - name: Run character engine unit tests
         working-directory: ChibiPet-Android
         run: gradle testDebugUnitTest
+
       - name: Build debug APK
         working-directory: ChibiPet-Android
         run: gradle assembleDebug
