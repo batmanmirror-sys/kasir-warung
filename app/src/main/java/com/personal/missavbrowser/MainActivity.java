@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -22,6 +23,7 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -111,82 +113,143 @@ public class MainActivity extends Activity {
     }
 
     private View buildHomeScreen() {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setClipToPadding(false);
+        scroll.setBackgroundColor(BG);
+
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(22), dp(28), dp(22), dp(24));
-        page.setBackgroundColor(BG);
+        page.setPadding(dp(20), dp(18), dp(20), dp(28));
 
-        TextView eyebrow = new TextView(this);
-        eyebrow.setText("YOUR PRIVATE STREAMING SPACE");
-        eyebrow.setTextColor(ACCENT);
-        eyebrow.setTextSize(10);
-        eyebrow.setLetterSpacing(0.12f);
-
-        TextView heading = new TextView(this);
-        heading.setText("Semua tontonan\ndalam satu tempat.");
-        heading.setTextColor(Color.WHITE);
-        heading.setTextSize(29);
-        heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        heading.setPadding(0, dp(12), 0, dp(10));
-
-        TextView description = new TextView(this);
-        description.setText("Buka MISSAV langsung dari aplikasi. Riwayat navigasi dan sesi situs disimpan oleh WebView pada perangkat ini.");
-        description.setTextColor(Color.rgb(174, 177, 188));
-        description.setTextSize(14);
-        description.setLineSpacing(dp(4), 1f);
-
+        // Hero panel with a subtle premium gradient.
         LinearLayout hero = new LinearLayout(this);
         hero.setOrientation(LinearLayout.VERTICAL);
-        hero.setPadding(dp(20), dp(22), dp(20), dp(22));
-        hero.setBackgroundColor(SURFACE);
-        hero.setElevation(dp(2));
+        hero.setPadding(dp(22), dp(24), dp(22), dp(22));
+        GradientDrawable heroBg = new GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            new int[]{Color.rgb(48, 24, 48), Color.rgb(28, 25, 43), Color.rgb(21, 25, 35)});
+        heroBg.setCornerRadius(dp(24));
+        heroBg.setStroke(dp(1), Color.rgb(75, 48, 68));
+        hero.setBackground(heroBg);
+        hero.setElevation(dp(3));
 
-        TextView badge = new TextView(this);
-        badge.setText("MISSAV  •  WEB PLAYER");
-        badge.setTextColor(ACCENT);
-        badge.setTextSize(11);
-        badge.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        LinearLayout brandLine = new LinearLayout(this);
+        brandLine.setGravity(Gravity.CENTER_VERTICAL);
+        TextView brandChip = new TextView(this);
+        brandChip.setText("✦  MISSAV PLAYER");
+        brandChip.setTextColor(Color.WHITE);
+        brandChip.setTextSize(10);
+        brandChip.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        brandChip.setPadding(dp(11), dp(7), dp(11), dp(7));
+        brandChip.setBackground(rounded(0x44E8365B, 30, 0x66F27B8D, 1));
+        TextView privateLabel = new TextView(this);
+        privateLabel.setText("PERSONAL EDITION");
+        privateLabel.setTextColor(Color.rgb(206, 166, 183));
+        privateLabel.setTextSize(9);
+        privateLabel.setLetterSpacing(0.08f);
+        privateLabel.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(-2, -2);
+        labelParams.leftMargin = dp(10);
+        brandLine.addView(brandChip);
+        brandLine.addView(privateLabel, labelParams);
 
-        TextView cardTitle = new TextView(this);
-        cardTitle.setText("Lanjut ke situs");
-        cardTitle.setTextColor(Color.WHITE);
-        cardTitle.setTextSize(20);
-        cardTitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        cardTitle.setPadding(0, dp(12), 0, dp(6));
+        TextView heading = new TextView(this);
+        heading.setText("Hiburanmu,\nsatu sentuhan.");
+        heading.setTextColor(Color.WHITE);
+        heading.setTextSize(30);
+        heading.setLineSpacing(dp(1), 1.0f);
+        heading.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        heading.setPadding(0, dp(22), 0, dp(9));
 
-        TextView cardInfo = new TextView(this);
-        cardInfo.setText("Koneksi VPN mungkin diperlukan, tergantung jaringan yang digunakan. Pemeriksaan keamanan Cloudflare tetap ditangani oleh situs.");
-        cardInfo.setTextColor(Color.rgb(174, 177, 188));
-        cardInfo.setTextSize(12);
-        cardInfo.setLineSpacing(dp(3), 1f);
+        TextView description = new TextView(this);
+        description.setText("Akses MISSAV melalui pemutar pribadi dengan navigasi yang praktis.");
+        description.setTextColor(Color.rgb(205, 201, 213));
+        description.setTextSize(13);
+        description.setLineSpacing(dp(4), 1f);
 
-        Button open = makePrimaryButton("BUKA MISSAV");
+        Button open = makePrimaryButton("BUKA MISSAV   ›");
+        LinearLayout.LayoutParams openParams = new LinearLayout.LayoutParams(-1, dp(52));
+        openParams.topMargin = dp(22);
         open.setOnClickListener(v -> {
             showWebScreen();
             if (webView.getUrl() == null || webView.getUrl().isEmpty()) webView.loadUrl(HOME_URL);
         });
 
-        hero.addView(badge);
-        hero.addView(cardTitle);
-        hero.addView(cardInfo);
-        hero.addView(open, new LinearLayout.LayoutParams(-1, dp(50)));
+        hero.addView(brandLine);
+        hero.addView(heading);
+        hero.addView(description);
+        hero.addView(open, openParams);
+        page.addView(hero);
 
-        TextView footer = new TextView(this);
-        footer.setText("Aplikasi independen • bukan aplikasi resmi penyedia situs");
-        footer.setTextColor(Color.rgb(112, 115, 126));
-        footer.setTextSize(10);
-        footer.setGravity(Gravity.CENTER);
-        footer.setPadding(0, dp(18), 0, 0);
+        TextView sectionTitle = new TextView(this);
+        sectionTitle.setText("AKSES & KONEKSI");
+        sectionTitle.setTextColor(Color.rgb(169, 171, 184));
+        sectionTitle.setTextSize(10);
+        sectionTitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        sectionTitle.setLetterSpacing(0.14f);
+        LinearLayout.LayoutParams sectionParams = new LinearLayout.LayoutParams(-1, -2);
+        sectionParams.topMargin = dp(26);
+        sectionParams.bottomMargin = dp(11);
+        page.addView(sectionTitle, sectionParams);
 
-        page.addView(eyebrow);
-        page.addView(heading);
-        page.addView(description);
-        page.addView(hero, new LinearLayout.LayoutParams(-1, -2));
-        LinearLayout.LayoutParams heroParams = (LinearLayout.LayoutParams) hero.getLayoutParams();
-        heroParams.topMargin = dp(30);
-        hero.setLayoutParams(heroParams);
-        page.addView(footer);
-        return page;
+        LinearLayout infoCard = new LinearLayout(this);
+        infoCard.setOrientation(LinearLayout.VERTICAL);
+        infoCard.setPadding(dp(16), dp(15), dp(16), dp(15));
+        infoCard.setBackground(rounded(SURFACE, 18, Color.rgb(49, 51, 63), 1));
+
+        LinearLayout infoHead = new LinearLayout(this);
+        infoHead.setGravity(Gravity.CENTER_VERTICAL);
+        TextView dot = new TextView(this);
+        dot.setText("●");
+        dot.setTextColor(Color.rgb(93, 203, 151));
+        dot.setTextSize(13);
+        TextView infoTitle = new TextView(this);
+        infoTitle.setText("Status akses");
+        infoTitle.setTextColor(Color.WHITE);
+        infoTitle.setTextSize(13);
+        infoTitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        LinearLayout.LayoutParams infoTitleParams = new LinearLayout.LayoutParams(0, -2, 1);
+        infoTitleParams.leftMargin = dp(9);
+        TextView infoTag = new TextView(this);
+        infoTag.setText("SIAP DIGUNAKAN");
+        infoTag.setTextColor(Color.rgb(125, 215, 174));
+        infoTag.setTextSize(8);
+        infoTag.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        infoTag.setPadding(dp(8), dp(6), dp(8), dp(6));
+        infoTag.setBackground(rounded(0x223DC98B, 20, 0x553DC98B, 1));
+        infoHead.addView(dot);
+        infoHead.addView(infoTitle, infoTitleParams);
+        infoHead.addView(infoTag);
+
+        TextView infoBody = new TextView(this);
+        infoBody.setText("VPN mungkin diperlukan pada jaringan tertentu. Jika Cloudflare meminta verifikasi, selesaikan pemeriksaan pada halaman situs.");
+        infoBody.setTextColor(Color.rgb(170, 173, 185));
+        infoBody.setTextSize(11);
+        infoBody.setLineSpacing(dp(3), 1f);
+        infoBody.setPadding(0, dp(10), 0, 0);
+        infoCard.addView(infoHead);
+        infoCard.addView(infoBody);
+        page.addView(infoCard);
+
+        TextView note = new TextView(this);
+        note.setText("Aplikasi independen • bukan aplikasi resmi penyedia situs");
+        note.setTextColor(Color.rgb(111, 114, 126));
+        note.setTextSize(10);
+        note.setGravity(Gravity.CENTER);
+        note.setPadding(0, dp(22), 0, 0);
+        page.addView(note);
+
+        scroll.addView(page, new ScrollView.LayoutParams(-1, -2));
+        return scroll;
+    }
+
+    private GradientDrawable rounded(int color, int radiusDp, int strokeColor, int strokeWidthDp) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(color);
+        drawable.setCornerRadius(dp(radiusDp));
+        if (strokeWidthDp > 0) drawable.setStroke(dp(strokeWidthDp), strokeColor);
+        return drawable;
     }
 
     private View buildWebScreen() {
@@ -452,7 +515,7 @@ public class MainActivity extends Activity {
         button.setMinWidth(0);
         button.setMinimumWidth(0);
         button.setPadding(0, 0, 0, 0);
-        button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(SURFACE));
+        button.setBackground(rounded(SURFACE, 13, Color.rgb(55, 57, 68), 1));
         button.setContentDescription(description);
         return button;
     }
@@ -462,7 +525,7 @@ public class MainActivity extends Activity {
         button.setTextSize(13);
         button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         button.setLetterSpacing(0.06f);
-        button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        button.setBackground(rounded(ACCENT, 15, Color.rgb(255, 112, 137), 1));
         return button;
     }
 
