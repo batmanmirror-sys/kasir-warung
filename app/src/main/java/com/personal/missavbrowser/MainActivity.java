@@ -280,7 +280,6 @@ public class MainActivity extends Activity {
         pageTitle.setGravity(Gravity.CENTER_VERTICAL);
         pageTitle.setPadding(dp(8), 0, dp(8), 0);
 
-        webToolbar.addView(appHome, new LinearLayout.LayoutParams(dp(42), dp(42)));
         webToolbar.addView(backButton, new LinearLayout.LayoutParams(dp(42), dp(42)));
         webToolbar.addView(forwardButton, new LinearLayout.LayoutParams(dp(42), dp(42)));
         webToolbar.addView(pageTitle, new LinearLayout.LayoutParams(0, dp(42), 1));
@@ -295,6 +294,17 @@ public class MainActivity extends Activity {
         page.addView(webToolbar);
         page.addView(progress, new LinearLayout.LayoutParams(-1, dp(2)));
         page.addView(webView, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        // Persistent app-home action sits in a bottom bar below the web content.
+        LinearLayout bottomBar = new LinearLayout(this);
+        bottomBar.setGravity(Gravity.CENTER);
+        bottomBar.setPadding(dp(14), dp(8), dp(14), dp(8));
+        bottomBar.setBackgroundColor(SURFACE);
+        appHome.setText("⌂   BERANDA");
+        appHome.setTextSize(14);
+        appHome.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        bottomBar.addView(appHome, new LinearLayout.LayoutParams(-1, dp(46)));
+        page.addView(bottomBar, new LinearLayout.LayoutParams(-1, -2));
 
         appHome.setOnClickListener(v -> showHomeScreen());
         backButton.setOnClickListener(v -> goBack());
