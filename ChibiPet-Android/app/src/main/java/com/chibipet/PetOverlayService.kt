@@ -868,6 +868,7 @@ class PetOverlayService : Service() {
         motionHandler.removeCallbacks(motionRunnable)
         stopDance(); stopBlinkLoop(); bubble?.removeCallbacks(hideBubble)
         pendingSpeechResponse = null
+        stopNinaVisemeTrack()
         speechOutput?.stop()
         speechOutput?.shutdown()
         speechOutput = null
