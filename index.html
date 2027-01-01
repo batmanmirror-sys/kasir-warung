@@ -44,7 +44,7 @@ function normalizeProduct(p){
 function normalizeData(x){
   const d={...{schemaVersion:3,products:[],sales:[],expiredRecords:[],purchases:[],stockLogs:[],expenses:[],debts:[],consignments:[],settings:{categories:['Belum Dikelompokkan']}},...(x||{})};
   d.schemaVersion=3;d.products=(Array.isArray(d.products)?d.products:[]).map(normalizeProduct);
-  d.sales=(Array.isArray(d.sales)?d.sales:[]).map(s=>({...s,paid:Number.isSafeInteger(s.paid)?s.paid:(Number.isSafeInteger(s.total)?s.total:0),change:Number.isSafeInteger(s.change)?s.change:0,due:Number.isSafeInteger(s.due)?s.due:Math.max(0,(Number(s.total)||0)-(Number.isSafeInteger(s.paid)?s.paid:(Number(s.total)||0))),items:Array.isArray(s.items)?s.items:[]}));
+  d.sales=(Array.isArray(d.sales)?d.sales:[]).map(s=>({...s,paid:Number.isSafeInteger(s.paid)?s.paid:(Number.isSafeInteger(s.total)?s.total:0),change:Number.isSafeInteger(s.change)?s.change:Math.max(0,(Number.isSafeInteger(s.paid)?s.paid:(Number.isSafeInteger(s.total)?s.total:0))-(Number.isSafeInteger(s.total)?s.total:0)),due:Number.isSafeInteger(s.due)?s.due:Math.max(0,(Number(s.total)||0)-(Number.isSafeInteger(s.paid)?s.paid:(Number(s.total)||0))),items:Array.isArray(s.items)?s.items:[]}));
   for(const k of ['sales','expiredRecords','purchases','stockLogs','expenses','debts','consignments','cashEntries'])if(!Array.isArray(d[k]))d[k]=[];
   d.settings={categories:['Belum Dikelompokkan'],...(d.settings||{})};if(!Array.isArray(d.settings.categories))d.settings.categories=['Belum Dikelompokkan'];
   return d;
