@@ -1,4 +1,5 @@
 name: Build Chibi Pet APK
+# Rebuild after correcting the Nina settings Kotlin branch structure.
 
 on:
   workflow_dispatch:
