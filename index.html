@@ -292,7 +292,13 @@ async function decodeBarcodePhoto(file){if(!file)return;scannerStatus('Membaca f
 function tab(id){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===id))}
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>tab(b.dataset.tab)));$('toCart').addEventListener('click',()=>{tab('kasir');$('cart').scrollIntoView({behavior:'smooth',block:'center'})});
 function dl(name,content,type){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([content],{type}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1200)}
-$('backup').addEventListener('click',()=>{const now=new Date(),seq=lastBackupSeq+1,code='KW-'+String(seq).padStart(4,'0'),file={version:3,backupCode:code,backupSeq:seq,exportedAt:now.toISOString(),data};dl('cadangan-kasir-warung-'+code+'-'+localDay(now)+'.json',JSON.stringify(file,null,2),'application/json');lastBackupSeq=seq;lastBackupAt=now.toISOString();try{localStorage.setItem(BACKUP_SEQ_KEY,String(seq));localStorage.setItem(BACKUP_KEY,lastBackupAt)}catch(e){}render()});
+$('backup').addEventListener('click',()=>{const now=new Date(),seq=lastBackupSeq+1,code='KW-'+String(seq).padStart(4,'0');
+ const inventoryAsset=data.products.filter(p=>!p.isConsignment).reduce((n,p)=>n+(Number(p.stock)||0)*(Number(p.cost)||0),0);
+ const grossProfit=data.sales.reduce((n,s)=>n+(s.items||[]).reduce((m,i)=>m+(Number(i.subtotal)||0)-(Number(i.cost)||0)*(Number(i.qty)||0),0),0);
+ const expenseTotal=(data.expenses||[]).reduce((n,x)=>n+(Number(x.amount)||0),0);
+ const expiredLoss=(data.expiredRecords||[]).reduce((n,x)=>n+(Number(x.loss)||0),0);
+ const summaryValid=[inventoryAsset,grossProfit,expenseTotal,expiredLoss].every(Number.isSafeInteger);
+ const file={version:3,backupCode:code,backupSeq:seq,exportedAt:now.toISOString(),summary:{asOf:now.toISOString(),inventoryAssetAtCost:summaryValid?inventoryAsset:null,allTimeGrossProfit:summaryValid?grossProfit:null,totalExpenses:summaryValid?expenseTotal:null,expiredLoss:summaryValid?expiredLoss:null,allTimeNetProfit:summaryValid?grossProfit-expenseTotal-expiredLoss:null},data};dl('cadangan-kasir-warung-'+code+'-'+localDay(now)+'.json',JSON.stringify(file,null,2),'application/json');lastBackupSeq=seq;lastBackupAt=now.toISOString();try{localStorage.setItem(BACKUP_SEQ_KEY,String(seq));localStorage.setItem(BACKUP_KEY,lastBackupAt)}catch(e){}render()});
 $('restoreFile').addEventListener('change',async e=>{candidate=null;let f=e.target.files[0];if(!f)return;try{candidate=JSON.parse(await f.text())}catch(err){alert('File tidak valid.')}});
 $('mergeBackup').addEventListener('click',()=>{
   const incoming=candidate&&(candidate.data||candidate);
