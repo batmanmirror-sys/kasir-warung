@@ -354,9 +354,9 @@ function editPrice(id){
      }
    }
  }
- const oldCost=Number(p.cost)||0,oldPrice=Number(p.price)||0,oldAsset=Number.isSafeInteger(p.stockValue)?p.stockValue:(Number(p.stock)||0)*oldCost,newAsset=(Number(p.stock)||0)*cost;
+ const oldCost=Number(p.cost)||0,oldPrice=Number(p.price)||0,oldAsset=Number.isSafeInteger(p.stockValue)?p.stockValue:(Number(p.stock)||0)*oldCost,newAsset=cost===oldCost?oldAsset:(Number(p.stock)||0)*cost;
  if(!Number.isSafeInteger(oldAsset)||!Number.isSafeInteger(newAsset)){alert('Nilai aset melebihi batas angka aman. Harga tidak diubah.');return}
- p.cost=cost;p.stockValue=(Number(p.stock)||0)*cost;p.price=price;p.packages=packages;
+ p.cost=cost;if(cost!==oldCost)p.stockValue=newAsset;p.price=price;p.packages=packages;
  if(!persist())return;
  alert('Harga '+p.name+' berhasil diperbarui.\nModal: '+money(oldCost)+' → '+money(cost)+' per '+unit+'\nHarga jual: '+money(oldPrice)+' → '+money(price)+' per '+unit+'\nNilai aset stok tersisa: '+money(oldAsset)+' → '+money(newAsset));
 }
@@ -406,7 +406,7 @@ function edit(id){
  if(expiry&&!/^\d{4}-\d{2}-\d{2}$/.test(expiry)){alert('Tanggal expired harus YYYY-MM-DD atau dikosongkan. Data belum diubah.');return}
  if(expiry){const [y,mo,d]=expiry.split('-').map(Number),dt=new Date(y,mo-1,d);if(dt.getFullYear()!==y||dt.getMonth()!==mo-1||dt.getDate()!==d){alert('Tanggal expired tidak valid. Data belum diubah.');return}}
  if(barcodeList.some(code=>data.products.some(x=>x.id!==id&&productBarcodes(x).includes(code)))){alert('Salah satu barcode sudah digunakan produk lain. Data belum diubah.');return}
- p.name=n.trim();p.price=price;p.cost=cost;p.stockValue=(Number(p.stock)||0)*cost;p.minStock=minStock;p.expiryDate=expiry;p.barcode=barcode;p.unitName=unit.trim();p.category=cat.trim()||'Belum Dikelompokkan';p.isConsignment=isConsignment;p.supplierCost=supplierCost;p.barcodeAliases=barcodeList.slice(1);p.bulkPricing=bulkPricing;p.packages=packages;
+ const previousCost=Number(p.cost)||0;p.name=n.trim();p.price=price;p.cost=cost;if(cost!==previousCost)p.stockValue=(Number(p.stock)||0)*cost;p.minStock=minStock;p.expiryDate=expiry;p.barcode=barcode;p.unitName=unit.trim();p.category=cat.trim()||'Belum Dikelompokkan';p.isConsignment=isConsignment;p.supplierCost=supplierCost;p.barcodeAliases=barcodeList.slice(1);p.bulkPricing=bulkPricing;p.packages=packages;
  persist();
 }
 function removeP(id){let p=data.products.find(x=>x.id===id);if(confirm('Hapus '+p.name+'? Riwayat lama tetap tersimpan.')){data.products=data.products.filter(x=>x.id!==id);delete cart[id];persist()}}
