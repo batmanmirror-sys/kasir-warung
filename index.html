@@ -162,13 +162,32 @@ function saveBatchPurchases(){
  if(!persist()){data=previous;return}
  const count=purchaseDraft.length;purchaseDraft=[];renderBatchDraft();alert('Transaksi kulakan tersimpan. '+count+' jenis produk masuk ke stok.');
 }
+function renderPurchaseHistory(){
+ const purchases=Array.isArray(data.purchases)?data.purchases:[];
+ const groups=new Map();
+ for(const x of purchases){
+  const key=x.batchId?'batch:'+x.batchId:'single:'+x.id;
+  if(!groups.has(key))groups.set(key,{id:key,batchId:x.batchId||null,items:[],date:Date.parse(x.date||'')||0,supplierName:x.supplierName||'Pemasok tidak dicatat',total:0});
+  const g=groups.get(key);g.items.push(x);g.total+=Number(x.total)||0;
+  const date=Date.parse(x.date||'')||0;if(date>g.date)g.date=date;
+ }
+ const recent=[...groups.values()].sort((a,b)=>b.date-a.date).slice(0,40);
+ $('supplierPurchaseHistory').innerHTML=recent.map(g=>{
+  const title=g.batchId?'Kulakan '+g.items.length+' jenis produk':g.items[0]?.name||'Pembelian';
+  const detail=g.items.map(x=>'<div class="row between" style="gap:8px;margin-top:6px"><span>'+esc(x.name)+'<span class="muted"> • '+x.packageQty+' '+esc(x.packageName)+' = '+x.units+' satuan</span></span><span style="text-align:right"><b>'+money(x.total)+'</b><div><button class="secondary small" onclick="editPurchase(\\''+x.id+'\\')">Koreksi</button></div></span></div>').join('');
+  return '<div class="history"><div class="row between"><b>'+esc(title)+'</b><b>'+money(g.total)+'</b></div><div class="muted">'+esc(g.supplierName)+' • '+(g.date?new Date(g.date).toLocaleString('id-ID'):'Tanggal tidak diketahui')+'</div>'+detail+'</div>';
+ }).join('')||'<div class="empty">Belum ada pembelian.</div>';
+}
 function renderSuppliers(){
  const selectedSupplier=$('batchSupplier').value;
  const suppliers=Array.isArray(data.suppliers)?data.suppliers:[];
  $('batchSupplier').innerHTML='<option value="">Pemasok tidak dicatat</option>'+suppliers.map(v=>'<option value="'+esc(v.id)+'">'+esc(v.name)+'</option>').join('');
  if(suppliers.some(v=>v.id===selectedSupplier))$('batchSupplier').value=selectedSupplier;
- $('supplierList').innerHTML=suppliers.map(v=>{const count=(data.purchases||[]).filter(x=>x.supplierId===v.id).length;return '<div class="history"><div class="row between"><b>'+esc(v.name)+'</b><button class="danger small" onclick="removeSupplier(\''+v.id+'\')">Hapus</button></div><div class="muted">'+esc(v.note||'Tanpa catatan')+' • '+count+' transaksi pembelian</div></div>'}).join('')||'<div class="empty">Belum ada pemasok. Tambahkan toko tempat kulakan.</div>';
- $('supplierPurchaseHistory').innerHTML=(data.purchases||[]).slice().reverse().slice(0,80).map(x=>'<div class="history"><div class="row between"><b>'+esc(x.name)+'</b><div class="row"><b>'+money(x.total)+'</b><button class="secondary small" onclick="editPurchase(\''+x.id+'\')">Koreksi</button></div></div><div class="muted">'+esc(x.supplierName||'Pemasok tidak dicatat')+' • '+x.packageQty+' '+esc(x.packageName)+' = '+x.units+' satuan • '+new Date(x.date).toLocaleString('id-ID')+'</div></div>').join('')||'<div class="empty">Belum ada pembelian.</div>';
+ $('supplierList').innerHTML=suppliers.map(v=>{
+  const keys=new Set((data.purchases||[]).filter(x=>x.supplierId===v.id).map(x=>x.batchId||x.id));
+  return '<div class="history"><div class="row between"><b>'+esc(v.name)+'</b><button class="danger small" onclick="removeSupplier(\\''+v.id+'\\')">Hapus</button></div><div class="muted">'+esc(v.note||'Tanpa catatan')+' • '+keys.size+' transaksi pembelian</div></div>';
+ }).join('')||'<div class="empty">Belum ada pemasok. Tambahkan toko tempat kulakan.</div>';
+ renderPurchaseHistory();
  renderSupplierReport();
 }
 function renderSupplierReport(){
