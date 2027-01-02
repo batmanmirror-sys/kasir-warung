@@ -29,6 +29,17 @@ Data transaksi dan catatan historis bersifat tambah-saja. Penghapusan atau perub
 - Koreksi stok fisik memerlukan konflik eksplisit jika dua perangkat mengubah stok sejak revision yang sama.
 - Jangan menggabungkan angka stok dengan aturan "angka terakhir menang" berdasarkan jam perangkat.
 
+## Status pengerjaan
+
+- [x] Audit jalur perubahan data lokal.
+- [x] Tambahkan identitas perangkat dan revisi lokal.
+- [x] Tambahkan antrean perubahan lokal (outbox) dan penanda rebuild.
+- [x] Tampilkan status kesiapan sinkronisasi pada menu Cadangan.
+- [ ] Implementasikan rebuild snapshot penuh untuk data lama/antrean yang gagal.
+- [ ] Implementasikan adapter Firestore, autentikasi, dan transaksi revision server.
+- [ ] Tambahkan pilihan impor awal yang aman serta login akun warung bersama.
+- [ ] Uji konflik dua perangkat dan seluruh alur transaksi sebelum rilis.
+
 ## Tahapan implementasi
 1. Audit dan pemetaan seluruh jalur perubahan data lokal.
 2. Tambahkan identitas perangkat, revision lokal, antrean operasi, dan status sinkron tanpa mengubah perilaku kasir offline.
