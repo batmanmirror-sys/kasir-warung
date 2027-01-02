@@ -534,9 +534,20 @@ $('mergeBackup').addEventListener('click',()=>{
   let matched=0, added=0;
   const previous=JSON.parse(JSON.stringify(data));
   if(!confirm('Gabungkan backup '+(candidate.exportedAt?new Date(candidate.exportedAt).toLocaleString('id-ID'):'ini')+'?\n\nStok produk yang cocok akan mengikuti angka pada backup.\nRiwayat transaksi digabung tanpa invoice ganda.\nProduk dan riwayat lain di HP ini tetap dipertahankan.\n\nLanjutkan?'))return;
-  for(const src0 of normalizedIncoming.products){const src=src0;
+  const productMatches=[],claimedTargets=new Set();
+  for(const src of normalizedIncoming.products){
     let dst=data.products.find(p=>p.id===src.id);
-    if(!dst&&src.barcode)dst=data.products.find(p=>p.barcode&&p.barcode.trim()===src.barcode.trim());
+    if(!dst){
+      const sourceCodes=new Set(productBarcodes(src));
+      const barcodeMatches=data.products.filter(p=>productBarcodes(p).some(code=>sourceCodes.has(code)));
+      if(barcodeMatches.length>1){alert('Backup dibatalkan: barcode produk '+src.name+' cocok dengan lebih dari satu produk di HP ini. Periksa barcode terlebih dahulu; data tidak diubah.');return}
+      dst=barcodeMatches[0]||null;
+    }
+    if(dst&&claimedTargets.has(dst.id)){alert('Backup dibatalkan: beberapa produk dari file cocok dengan produk lokal yang sama. Periksa ID/barcode; data tidak diubah.');return}
+    if(dst)claimedTargets.add(dst.id);
+    productMatches.push({src,dst});
+  }
+  for(const {src,dst} of productMatches){
     if(dst){const keepId=dst.id;Object.assign(dst,JSON.parse(JSON.stringify(src)));dst.id=keepId;matched++;}
     else{data.products.push({...src});added++;}
   }
