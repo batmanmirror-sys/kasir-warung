@@ -588,7 +588,7 @@ $('checkout').addEventListener('click',()=>{
  const invoice='KW-'+Date.now().toString().slice(-8)+'-'+syncMeta.deviceId.slice(0,6).toUpperCase()+'-'+Math.random().toString(36).slice(2,5).toUpperCase(),date=new Date().toISOString();
  const payments=method==='mixed'?[...(cashPart?[{method:'cash',amount:cashPart}]:[]),...(qrisPart?[{method:'qris',amount:qrisPart}]:[])]:[{method,amount:paid}];
  const customer=due>0?prompt('Nama pelanggan yang berutang?',''):null;if(due>0&&customer===null){alert('Transaksi dibatalkan. Keranjang tetap tersimpan.');return}if(due>0&&!customer.trim()){alert('Nama pelanggan wajib diisi jika pembayaran belum lunas. Transaksi dibatalkan; keranjang tetap tersimpan.');return}
- const stockBefore=items.map(i=>{const p=data.products.find(x=>x.id===i.id);return {p,stock:p.stock}});
+ const stockBefore=items.map(i=>{const p=data.products.find(x=>x.id===i.id);return {p,stock:p.stock,stockValue:p.stockValue}});
  const oldSales=data.sales.length,oldConsignments=data.consignments.length,oldLogs=data.stockLogs.length,oldDebts=data.debts.length;
  items.forEach(i=>{const p=data.products.find(x=>x.id===i.id);if(!p.isConsignment){p.stockValue=Math.max(0,(Number.isSafeInteger(p.stockValue)?p.stockValue:(Number(p.stock)||0)*(Number(p.cost)||0))-i.costTotal);p.stock-=i.qty;}data.stockLogs.push({id:uid(),productId:p.id,name:p.name,type:'sale',qty:p.isConsignment?0:-i.qty,note:'Penjualan '+invoice,date})});
  for(const item of items.filter(x=>x.isConsignment))data.consignments.push({id:uid(),invoice,productId:item.id,name:item.name,qty:item.qty,revenue:item.subtotal,ownerDue:item.supplierCost*item.qty,profit:item.subtotal-item.supplierCost*item.qty,date});
@@ -598,7 +598,7 @@ $('checkout').addEventListener('click',()=>{
   cart={};$('paid').value='';$('mixedCash').value='0';$('mixedQris').value='0';
   render();alert('Transaksi berhasil. Kembalian '+money(change));tab('riwayat');
  }else{
-  stockBefore.forEach(x=>x.p.stock=x.stock);
+  stockBefore.forEach(x=>{x.p.stock=x.stock;x.p.stockValue=x.stockValue});
   data.sales.length=oldSales;data.consignments.length=oldConsignments;data.stockLogs.length=oldLogs;data.debts.length=oldDebts;
   render();
  }
