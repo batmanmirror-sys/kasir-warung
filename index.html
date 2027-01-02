@@ -148,16 +148,37 @@ function editPrice(id){
  const rawCost=prompt('Modal baru per '+unit+' untuk '+p.name+' (Rp). Nilai aset stok tersisa akan dihitung ulang.',String(p.cost||0));
  if(rawCost===null)return;
  const cost=Number(rawCost.trim());
- if(!/^\d+$/.test(rawCost.trim())||!Number.isSafeInteger(cost)||cost<0){alert('Modal harus berupa angka rupiah bulat 0 atau lebih. Harga belum diubah.');return}
+ if(!/^\\d+$/.test(rawCost.trim())||!Number.isSafeInteger(cost)||cost<0){alert('Modal harus berupa angka rupiah bulat 0 atau lebih. Harga belum diubah.');return}
  const rawPrice=prompt('Harga jual baru per '+unit+' untuk '+p.name+' (Rp)',String(p.price||0));
  if(rawPrice===null)return;
  const price=Number(rawPrice.trim());
- if(!/^\d+$/.test(rawPrice.trim())||!Number.isSafeInteger(price)||price<0){alert('Harga jual harus berupa angka rupiah bulat 0 atau lebih. Harga belum diubah.');return}
+ if(!/^\\d+$/.test(rawPrice.trim())||!Number.isSafeInteger(price)||price<0){alert('Harga jual harus berupa angka rupiah bulat 0 atau lebih. Harga belum diubah.');return}
+ const packages=(p.packages||[]).map(x=>({...x}));
+ const sellPackages=packages.filter(x=>x.sell);
+ if(sellPackages.length){
+   const packageText=prompt('Harga jual kemasan (ubah jika perlu). Format: nama=harga; kosongkan harga dengan tanda - untuk menonaktifkan penjualan paket. Contoh: '+sellPackages.map(x=>x.name+'='+x.salePrice).join('; '),sellPackages.map(x=>x.name+'='+x.salePrice).join('; '));
+   if(packageText===null)return;
+   if(packageText.trim()){
+     const seen=new Set(),updates=[];
+     for(const part of packageText.split(';')){
+       const m=part.trim().match(/^(.+?)\\s*=\\s*(\\d+|-)$/);
+       if(!m){alert('Format harga kemasan salah. Contoh: renceng=4500; dus=50000. Harga belum diubah.');return}
+       const name=m[1].trim().toLowerCase(),value=m[2]==='-'?null:Number(m[2]);
+       if(!name||seen.has(name)||(value!==null&&!Number.isSafeInteger(value))){alert('Nama kemasan harus unik dan harga harus angka rupiah bulat. Harga belum diubah.');return}
+       seen.add(name);updates.push({name,value});
+     }
+     for(const u of updates){
+       const pack=packages.find(x=>String(x.name).toLowerCase()===u.name);
+       if(!pack){alert('Nama kemasan "'+u.name+'" tidak ditemukan. Harga belum diubah.');return}
+       pack.sell=u.value!==null;pack.salePrice=u.value;
+     }
+   }
+ }
  const oldCost=Number(p.cost)||0,oldPrice=Number(p.price)||0,oldAsset=(Number(p.stock)||0)*oldCost,newAsset=(Number(p.stock)||0)*cost;
  if(!Number.isSafeInteger(oldAsset)||!Number.isSafeInteger(newAsset)){alert('Nilai aset melebihi batas angka aman. Harga tidak diubah.');return}
- p.cost=cost;p.price=price;
+ p.cost=cost;p.price=price;p.packages=packages;
  if(!persist())return;
- alert('Harga '+p.name+' berhasil diperbarui.\nModal: '+money(oldCost)+' → '+money(cost)+' per '+unit+'\nHarga jual: '+money(oldPrice)+' → '+money(price)+' per '+unit+'\nNilai aset stok tersisa: '+money(oldAsset)+' → '+money(newAsset));
+ alert('Harga '+p.name+' berhasil diperbarui.\\nModal: '+money(oldCost)+' → '+money(cost)+' per '+unit+'\\nHarga jual: '+money(oldPrice)+' → '+money(price)+' per '+unit+'\\nNilai aset stok tersisa: '+money(oldAsset)+' → '+money(newAsset));
 }
 function edit(id){
  const p=data.products.find(x=>x.id===id);if(!p)return;
