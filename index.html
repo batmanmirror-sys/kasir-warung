@@ -124,9 +124,11 @@ function refreshBatchProducts(){
  refreshBatchPackages();
 }
 function refreshBatchPackages(){
+ const selectedPackage=$('batchPackage').value;
  const p=data.products.find(x=>x.id===$('batchProduct').value);
  const opts=p?[{name:p.unitName||'pcs',units:1},...(p.packages||[]).filter(x=>x.buy)]:[];
  $('batchPackage').innerHTML=opts.map((x,i)=>'<option value="'+i+'">'+esc(x.name)+' (isi '+x.units+' '+esc(p.unitName||'pcs')+')</option>').join('')||'<option value="">Tidak tersedia</option>';
+ if(opts[selectedPackage])$('batchPackage').value=selectedPackage;
 }
 function renderBatchDraft(){
  $('batchLines').innerHTML=purchaseDraft.map((x,i)=>'<div class="history"><div class="row between"><div class="grow"><b>'+esc(x.name)+'</b><div class="muted">'+x.packageQty+' '+esc(x.packageName)+' = '+x.units+' '+esc(x.unitName)+' • modal '+money(x.total)+'</div></div><button type="button" class="danger small" onclick="removeBatchLine('+i+')">Hapus</button></div></div>').join('')||'<div class="empty">Belum ada produk dalam transaksi kulakan.</div>';
@@ -160,8 +162,10 @@ function saveBatchPurchases(){
  const count=purchaseDraft.length;purchaseDraft=[];renderBatchDraft();alert('Transaksi kulakan tersimpan. '+count+' jenis produk masuk ke stok.');
 }
 function renderSuppliers(){
+ const selectedSupplier=$('batchSupplier').value;
  const suppliers=Array.isArray(data.suppliers)?data.suppliers:[];
  $('batchSupplier').innerHTML='<option value="">Pemasok tidak dicatat</option>'+suppliers.map(v=>'<option value="'+esc(v.id)+'">'+esc(v.name)+'</option>').join('');
+ if(suppliers.some(v=>v.id===selectedSupplier))$('batchSupplier').value=selectedSupplier;
  $('supplierList').innerHTML=suppliers.map(v=>{const count=(data.purchases||[]).filter(x=>x.supplierId===v.id).length;return '<div class="history"><div class="row between"><b>'+esc(v.name)+'</b><button class="danger small" onclick="removeSupplier(\''+v.id+'\')">Hapus</button></div><div class="muted">'+esc(v.note||'Tanpa catatan')+' • '+count+' transaksi pembelian</div></div>'}).join('')||'<div class="empty">Belum ada pemasok. Tambahkan toko tempat kulakan.</div>';
  $('supplierPurchaseHistory').innerHTML=(data.purchases||[]).slice().reverse().slice(0,80).map(x=>'<div class="history"><div class="row between"><b>'+esc(x.name)+'</b><div class="row"><b>'+money(x.total)+'</b><button class="secondary small" onclick="editPurchase(\''+x.id+'\')">Koreksi</button></div></div><div class="muted">'+esc(x.supplierName||'Pemasok tidak dicatat')+' • '+x.packageQty+' '+esc(x.packageName)+' = '+x.units+' satuan • '+new Date(x.date).toLocaleString('id-ID')+'</div></div>').join('')||'<div class="empty">Belum ada pembelian.</div>';
 }
