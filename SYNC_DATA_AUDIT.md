@@ -68,3 +68,13 @@ Audit awal dilakukan pada `index.html`; bagian implementasi lokal di bawah diper
 - Jika ada perubahan baru setelah snapshot penuh dibuat, manifest lama dibuang agar pemeriksaan tidak keliru menyatakan antrean baru tetap valid; snapshot harus dibangun ulang.
 - Snapshot lokal masih tunduk pada kapasitas localStorage perangkat. Jika ruang tidak cukup, proses dibatalkan dengan aman; belum ada dukungan snapshot ke server atau upload bertahap.
 - Sebelum cloud diaktifkan, perlu menguji regresi checkout, pembelian dus/renceng, edit harga, pembayaran utang, backup gabung, pemulihan penuh, dan dua perangkat yang mengubah data secara bersamaan.
+
+
+## Pencatatan nilai aset stok yang presisi
+
+- Produk milik warung menyimpan `stockValue`: total modal persediaan yang masih melekat pada stok tersisa. Nilai ini adalah bilangan rupiah bulat dan menjadi sumber utama perhitungan aset persediaan; untuk data lama tanpa field ini, aplikasi melakukan fallback awal dari stok × modal rata-rata.
+- Item penjualan baru menyimpan `costTotal`: total HPP yang dialokasikan dari nilai persediaan aktual saat checkout. Laporan laba memakai nilai ini, bukan mengalikan modal rata-rata yang sudah dibulatkan dengan kuantitas.
+- Pembelian menambah `stockValue` dengan total modal pembelian; penjualan dan barang expired menguranginya berdasarkan alokasi HPP. Opname dan koreksi pembelian juga menyesuaikan nilai tersebut.
+- `stockValue` dan `costTotal` ikut terbawa dalam objek produk/transaksi pada backup dan snapshot sinkronisasi. Validasi backup memeriksa keduanya bila tersedia.
+- Contoh uji alokasi: nilai stok Rp100 untuk 3 unit, dijual satu per satu, menghasilkan HPP Rp33, Rp34, Rp33; jumlahnya tepat Rp100 dan nilai stok akhir Rp0.
+- Batas verifikasi saat ini: pemeriksaan sintaks JavaScript dan uji alokasi aritmetika sudah dilakukan. Uji integrasi browser/perangkat dan regresi transaksi nyata belum dilakukan.
