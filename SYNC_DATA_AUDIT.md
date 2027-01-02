@@ -60,5 +60,8 @@ Audit awal dilakukan pada `index.html`; bagian implementasi lokal di bawah diper
 
 - Tidak ada adapter Firestore, autentikasi, pengiriman antrean, transaksi revision server, atau resolusi konflik. Jadi **sinkronisasi cloud belum aktif**.
 - Antrean lokal saat ini adalah fondasi, bukan mekanisme backup cloud. Tidak ada perubahan yang otomatis berpindah ke HP lain.
-- Perubahan historis yang belum punya ID stabil dapat menandai antrean perlu dibangun ulang; mekanisme rebuild penuh masih perlu dibuat.
+- Saat aplikasi dimuat, record lama tanpa ID stabil atau dengan ID duplikat dimigrasikan satu kali dan disimpan kembali ke data lokal. Invoice lama yang sudah ada tidak diubah; invoice yang kosong/duplikat diberi ID baru.
+- Tombol **Siapkan ulang data sinkronisasi** membangun snapshot penuh dalam batch 100 catatan dengan penyimpanan sementara. Antrean lama baru diganti setelah snapshot selesai ditulis; jika kuota gagal, antrean lama dipertahankan.
+- Snapshot penuh diberi penanda `fullSnapshotRequired` dan `needsInitialReview`; ini tetap tidak mengunggah atau menggabungkan data ke cloud.
+- Snapshot lokal masih tunduk pada kapasitas localStorage perangkat. Jika ruang tidak cukup, proses dibatalkan dengan aman; belum ada dukungan snapshot ke server atau upload bertahap.
 - Sebelum cloud diaktifkan, perlu menguji regresi checkout, pembelian dus/renceng, edit harga, pembayaran utang, backup gabung, pemulihan penuh, dan dua perangkat yang mengubah data secara bersamaan.
