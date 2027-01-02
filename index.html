@@ -579,13 +579,14 @@ $('mergeBackup').addEventListener('click',()=>{
   const incoming=candidate&&(candidate.data||candidate);
   if(!validBackup(incoming)){alert('Pilih file backup yang valid terlebih dahulu. Data saat ini tidak diubah.');return}
   if(!Number.isInteger(candidate.backupSeq)||candidate.backupSeq<1||candidate.backupCode!=='KW-'+String(candidate.backupSeq).padStart(4,'0')){alert('File ini belum memiliki kode backup yang valid. Buat backup baru dari aplikasi versi terbaru terlebih dahulu. Data tidak diubah.');return}
+  if(typeof candidate.exportedAt!=='string'||!Number.isFinite(Date.parse(candidate.exportedAt))){alert('Waktu pembuatan backup tidak valid. Penggabungan dibatalkan agar stok terbaru dan penghapusan produk tidak tertimpa. Data tidak diubah.');return}
   if(candidate.backupSeq<=processedBackupSeq(candidate)){alert('File '+candidate.backupCode+' dari perangkat asal ini sudah pernah diproses atau lebih lama dari backup terakhir perangkat tersebut. Upload dibatalkan agar riwayat tidak ganda dan stok tidak mundur.');return}
   const normalizedIncoming=normalizeData(incoming);const incomingSales=normalizedIncoming.sales.filter(s=>!data.sales.some(old=>old.invoice===s.invoice));
   let matched=0, added=0;
   const previous=JSON.parse(JSON.stringify(data));
   if(!confirm('Gabungkan backup '+(candidate.exportedAt?new Date(candidate.exportedAt).toLocaleString('id-ID'):'ini')+'?\n\nStok produk yang cocok akan mengikuti angka pada backup.\nRiwayat transaksi digabung tanpa invoice ganda.\nProduk dan riwayat lain di HP ini tetap dipertahankan.\n\nLanjutkan?'))return;
   const backupTime=Date.parse(candidate.exportedAt||'');
-  const deletedLocally=new Set((data.stockLogs||[]).filter(log=>log&&log.type==='product-deleted'&&Number.isFinite(Date.parse(log.date))&&Number.isFinite(backupTime)&&Date.parse(log.date)>backupTime).map(log=>log.productId));
+  const deletedLocally=new Set((data.stockLogs||[]).filter(log=>log&&log.type==='product-deleted'&&Number.isFinite(Date.parse(log.date))&&Number.isFinite(backupTime)&&Date.parse(log.date)>=backupTime).map(log=>log.productId));
   const productMatches=[],claimedTargets=new Set();
   for(const src of normalizedIncoming.products){
     if(deletedLocally.has(src.id)){continue}
@@ -605,7 +606,7 @@ $('mergeBackup').addEventListener('click',()=>{
     if(dst){
       const keepId=dst.id;
       const latestLocalStockChange=(data.stockLogs||[]).filter(log=>log&&log.productId===keepId&&Number.isFinite(Date.parse(log.date))).reduce((latest,log)=>Math.max(latest,Date.parse(log.date)),0);
-      const localStockIsNewer=Number.isFinite(backupTime)&&backupTime>0&&latestLocalStockChange>backupTime;
+      const localStockIsNewer=Number.isFinite(backupTime)&&backupTime>0&&latestLocalStockChange>=backupTime;
       const keepStock=Number(dst.stock)||0,keepStockValue=Number.isSafeInteger(dst.stockValue)?dst.stockValue:keepStock*(Number(dst.cost)||0),keepCost=Number(dst.cost)||0;
       Object.assign(dst,JSON.parse(JSON.stringify(src)));dst.id=keepId;
       if(localStockIsNewer){dst.stock=keepStock;dst.stockValue=keepStockValue;dst.cost=keepCost;protectedStock++;}
