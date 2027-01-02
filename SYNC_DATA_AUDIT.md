@@ -1,12 +1,14 @@
 # Audit jalur perubahan data untuk sinkronisasi
 
-Audit dilakukan pada `index.html` (475 baris, revisi yang diperiksa: `6ef25b4b95424624a445eb845105950991e13378`).
+Audit awal dilakukan pada `index.html`; bagian implementasi lokal di bawah diperbarui mengikuti fondasi sinkronisasi terbaru.
 
 ## Titik penyimpanan pusat
 - `persist()` menyerialisasi seluruh objek `data` ke localStorage key `kasirWarung_v1`, lalu memanggil `render()`.
 - Ini titik terbaik untuk mendeteksi perubahan lokal yang sudah lolos penyimpanan.
-- Namun, `persist()` saat ini hanya menyimpan snapshot lokal. Ia belum mencatat revision, perangkat asal, atau antrean cloud.
-- Kegagalan localStorage mengembalikan objek data ke `lastSaved`; setiap tambahan metadata sinkronisasi tidak boleh membuat jalur rollback ini merusak data kasir.
+- `persist()` kini tetap menyimpan snapshot bisnis lokal terlebih dahulu, lalu menaikkan revisi lokal, membandingkan snapshot sebelum/sesudah, dan menyimpan perubahan ke antrean lokal terpisah.
+- Metadata sinkronisasi disimpan pada `kasirWarung_sync_meta_v1`; antrean perubahan disimpan pada `kasirWarung_sync_outbox_v1`. Keduanya terpisah dari data bisnis `kasirWarung_v1`.
+- Jika penyimpanan data bisnis gagal, objek data dikembalikan ke `lastSaved`. Jika antrean gagal disimpan, transaksi lokal yang sudah tersimpan tetap dipertahankan dan metadata menandai antrean perlu dibangun ulang.
+- Antrean menggabungkan perubahan terbaru berdasarkan `collection:id` dan dibatasi 2.000 entri. Perubahan data belum dikirim ke server.
 
 ## Jalur perubahan yang ditemukan
 
@@ -45,5 +47,18 @@ Audit dilakukan pada `index.html` (475 baris, revisi yang diperiksa: `6ef25b4b95
 4. Implementasikan sinkronisasi batch dan revision server; konflik harus berhenti dan meminta resolusi, bukan memilih snapshot berdasarkan waktu.
 5. Baru tambahkan UI status cloud/login setelah adapter teruji.
 
+## Fondasi lokal yang sudah ditambahkan
+
+- ID perangkat persisten dibuat sekali dan disimpan di metadata lokal.
+- Revisi lokal bertambah pada setiap `persist()` yang berhasil.
+- Metadata menyimpan `pending`, `needsInitialReview`, `lastCommittedAt`, `lastCloudRevision`, dan `outboxNeedsRebuild`.
+- Perubahan koleksi dicatat sebagai `upsert` atau `delete`; penjualan menggunakan `invoice` sebagai ID, koleksi lain memakai `id`, dan pengaturan memakai kunci tunggal `settings:main`.
+- ID record baru dan invoice baru menyertakan identitas perangkat untuk mengurangi tabrakan antar-HP. Invoice lama tidak diubah.
+- Menu Cadangan menampilkan identitas perangkat, revisi lokal, jumlah antrean, dan peringatan jika perlu rebuild atau review data awal.
+
 ## Belum dikerjakan
-Audit ini belum menambahkan antrean sinkronisasi atau mengaktifkan cloud. Implementasi memerlukan pengujian regresi checkout, pembelian dus/renceng, edit harga, pembayaran utang, backup gabung, dan pemulihan penuh.
+
+- Tidak ada adapter Firestore, autentikasi, pengiriman antrean, transaksi revision server, atau resolusi konflik. Jadi **sinkronisasi cloud belum aktif**.
+- Antrean lokal saat ini adalah fondasi, bukan mekanisme backup cloud. Tidak ada perubahan yang otomatis berpindah ke HP lain.
+- Perubahan historis yang belum punya ID stabil dapat menandai antrean perlu dibangun ulang; mekanisme rebuild penuh masih perlu dibuat.
+- Sebelum cloud diaktifkan, perlu menguji regresi checkout, pembelian dus/renceng, edit harga, pembayaran utang, backup gabung, pemulihan penuh, dan dua perangkat yang mengubah data secara bersamaan.
