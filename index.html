@@ -253,7 +253,7 @@ function editPurchase(id){
  const purchaseTime=Date.parse(x.date||0);if(!Number.isFinite(purchaseTime)){alert('Tanggal pembelian tidak valid. Koreksi dibatalkan agar aset stok tidak berubah tanpa dasar.');return}
  const soldAfter=(data.sales||[]).some(s=>Date.parse(s.date||0)>=purchaseTime&&(s.items||[]).some(i=>i.id===p.id));
  const laterPurchase=(data.purchases||[]).some(other=>other.id!==x.id&&other.productId===p.id&&Date.parse(other.date||0)>purchaseTime);
- const laterMovement=(data.stockLogs||[]).some(log=>log.productId===p.id&&Date.parse(log.date||0)>purchaseTime&&['sale','expired','adjustment','purchase','purchase-correction'].includes(log.type));
+ const laterMovement=(data.stockLogs||[]).some(log=>log.productId===p.id&&Date.parse(log.date||0)>purchaseTime&&['sale','expired','adjustment','purchase','purchase-correction','cost-adjustment'].includes(log.type));
  if(soldAfter||laterPurchase||laterMovement){alert('Pembelian ini belum bisa dikoreksi otomatis karena setelah pembelian sudah ada pergerakan stok (penjualan, pembelian lain, expired, atau penyesuaian). Mengubah pembelian lama dapat mengubah modal stok dan laba yang sudah tercatat. Stok dan riwayat tidak diubah.');return}
  const qtyRaw=prompt('Koreksi jumlah kemasan untuk '+x.name+' ('+x.packageName+').',String(x.packageQty));if(qtyRaw===null)return;
  if(!/^\d+$/.test(qtyRaw.trim())||!Number.isSafeInteger(Number(qtyRaw))||Number(qtyRaw)<1){alert('Jumlah kemasan harus bilangan bulat positif.');return}
@@ -366,7 +366,7 @@ function editPrice(id){
  }
  const oldCost=Number(p.cost)||0,oldPrice=Number(p.price)||0,oldAsset=Number.isSafeInteger(p.stockValue)?p.stockValue:(Number(p.stock)||0)*oldCost,newAsset=cost===oldCost?oldAsset:(Number(p.stock)||0)*cost;
  if(!Number.isSafeInteger(oldAsset)||!Number.isSafeInteger(newAsset)){alert('Nilai aset melebihi batas angka aman. Harga tidak diubah.');return}
- p.cost=cost;if(cost!==oldCost)p.stockValue=newAsset;p.price=price;p.packages=packages;
+ p.cost=cost;if(cost!==oldCost){p.stockValue=newAsset;data.stockLogs.push({id:uid(),productId:p.id,name:p.name,type:'cost-adjustment',qty:0,note:'Modal stok diubah '+money(oldCost)+' → '+money(cost),date:new Date().toISOString()})}p.price=price;p.packages=packages;
  if(!persist())return;
  alert('Harga '+p.name+' berhasil diperbarui.\nModal: '+money(oldCost)+' → '+money(cost)+' per '+unit+'\nHarga jual: '+money(oldPrice)+' → '+money(price)+' per '+unit+'\nNilai aset stok tersisa: '+money(oldAsset)+' → '+money(newAsset));
 }
@@ -416,10 +416,10 @@ function edit(id){
  if(expiry&&!/^\d{4}-\d{2}-\d{2}$/.test(expiry)){alert('Tanggal expired harus YYYY-MM-DD atau dikosongkan. Data belum diubah.');return}
  if(expiry){const [y,mo,d]=expiry.split('-').map(Number),dt=new Date(y,mo-1,d);if(dt.getFullYear()!==y||dt.getMonth()!==mo-1||dt.getDate()!==d){alert('Tanggal expired tidak valid. Data belum diubah.');return}}
  if(barcodeList.some(code=>data.products.some(x=>x.id!==id&&productBarcodes(x).includes(code)))){alert('Salah satu barcode sudah digunakan produk lain. Data belum diubah.');return}
- const previousCost=Number(p.cost)||0,newStockValue=(Number(p.stock)||0)*cost;if(!Number.isSafeInteger(newStockValue)||newStockValue<0){alert('Nilai aset stok setelah perubahan modal melebihi batas angka aman. Data produk tidak diubah.');return}p.name=n.trim();p.price=price;p.cost=cost;if(cost!==previousCost)p.stockValue=newStockValue;p.minStock=minStock;p.expiryDate=expiry;p.barcode=barcode;p.unitName=unit.trim();p.category=cat.trim()||'Belum Dikelompokkan';p.isConsignment=isConsignment;p.supplierCost=supplierCost;p.barcodeAliases=barcodeList.slice(1);p.bulkPricing=bulkPricing;p.packages=packages;
+ const previousCost=Number(p.cost)||0,newStockValue=(Number(p.stock)||0)*cost;if(!Number.isSafeInteger(newStockValue)||newStockValue<0){alert('Nilai aset stok setelah perubahan modal melebihi batas angka aman. Data produk tidak diubah.');return}const oldName=p.name;p.name=n.trim();p.price=price;p.cost=cost;if(cost!==previousCost){p.stockValue=newStockValue;data.stockLogs.push({id:uid(),productId:p.id,name:p.name,type:'cost-adjustment',qty:0,note:'Modal stok diubah '+money(previousCost)+' → '+money(cost),date:new Date().toISOString()})}p.minStock=minStock;p.expiryDate=expiry;p.barcode=barcode;p.unitName=unit.trim();p.category=cat.trim()||'Belum Dikelompokkan';p.isConsignment=isConsignment;p.supplierCost=supplierCost;p.barcodeAliases=barcodeList.slice(1);p.bulkPricing=bulkPricing;p.packages=packages;
  persist();
 }
-function removeP(id){let p=data.products.find(x=>x.id===id);if(confirm('Hapus '+p.name+'? Riwayat lama tetap tersimpan.')){data.products=data.products.filter(x=>x.id!==id);delete cart[id];persist()}}
+function removeP(id){let p=data.products.find(x=>x.id===id);if(confirm('Hapus '+p.name+'? Riwayat lama tetap tersimpan.')){data.stockLogs.push({id:uid(),productId:p.id,name:p.name,type:'product-deleted',qty:0,note:'Produk dihapus dari daftar stok',date:new Date().toISOString()});data.products=data.products.filter(x=>x.id!==id);delete cart[id];persist()}}
 function renderDailyReport(){const today=localDay();$('dailyDate').textContent='Tanggal laporan: '+new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});const salesToday=data.sales.filter(s=>localDay(new Date(s.date))===today),revenue=salesToday.reduce((n,s)=>n+s.total,0),ownedItems=salesToday.flatMap(s=>s.items).filter(i=>!i.isConsignment),cost=ownedItems.reduce((n,i)=>n+saleCostTotal(i),0),ownedGross=ownedItems.reduce((n,i)=>n+(Number(i.subtotal)||0)-saleCostTotal(i),0),consignmentProfit=(data.consignments||[]).filter(x=>localDay(new Date(x.date))===today).reduce((n,x)=>n+(Number(x.profit)||0),0),expiredToday=(data.expiredRecords||[]).filter(x=>localDay(new Date(x.recordedAt))===today).reduce((n,x)=>n+(Number(x.loss)||0),0);$('dailyRevenue').textContent=money(revenue);$('dailyCost').textContent=money(cost);$('dailyProfit').textContent=money(ownedGross);$('dailyConsignmentProfit').textContent=money(consignmentProfit);$('dailyExpiredLoss').textContent=money(expiredToday)}
 function writeOff(id){
  const p=data.products.find(x=>x.id===id);if(!p)return;
@@ -584,8 +584,11 @@ $('mergeBackup').addEventListener('click',()=>{
   let matched=0, added=0;
   const previous=JSON.parse(JSON.stringify(data));
   if(!confirm('Gabungkan backup '+(candidate.exportedAt?new Date(candidate.exportedAt).toLocaleString('id-ID'):'ini')+'?\n\nStok produk yang cocok akan mengikuti angka pada backup.\nRiwayat transaksi digabung tanpa invoice ganda.\nProduk dan riwayat lain di HP ini tetap dipertahankan.\n\nLanjutkan?'))return;
+  const backupTime=Date.parse(candidate.exportedAt||'');
+  const deletedLocally=new Set((data.stockLogs||[]).filter(log=>log&&log.type==='product-deleted'&&Number.isFinite(Date.parse(log.date))&&Number.isFinite(backupTime)&&Date.parse(log.date)>backupTime).map(log=>log.productId));
   const productMatches=[],claimedTargets=new Set();
   for(const src of normalizedIncoming.products){
+    if(deletedLocally.has(src.id)){continue}
     let dst=data.products.find(p=>p.id===src.id);
     if(!dst){
       const sourceCodes=new Set(productBarcodes(src));
@@ -597,7 +600,6 @@ $('mergeBackup').addEventListener('click',()=>{
     if(dst)claimedTargets.add(dst.id);
     productMatches.push({src,dst});
   }
-  const backupTime=Date.parse(candidate.exportedAt||'');
   let protectedStock=0;
   for(const {src,dst} of productMatches){
     if(dst){
