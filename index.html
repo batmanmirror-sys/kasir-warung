@@ -182,21 +182,30 @@ function renderSupplierReport(){
   const date=new Date(x.date||'');
   return !Number.isNaN(date.getTime())&&date>=from&&date<=now;
  });
- const groups=new Map();
+ const groups=new Map(),comparison=new Map();
  for(const x of purchases){
   const label=String(x.supplierName||'Pemasok tidak dicatat').trim()||'Pemasok tidak dicatat';
-  const key=String(x.supplierId||'')+'|'+label;
-  if(!groups.has(key))groups.set(key,{name:label,total:0,count:0,products:new Map()});
-  const g=groups.get(key),amount=Number(x.total)||0;
+  const supplierKey=String(x.supplierId||'')+'|'+label;
+  if(!groups.has(supplierKey))groups.set(supplierKey,{name:label,total:0,count:0,products:new Map()});
+  const g=groups.get(supplierKey),amount=Number(x.total)||0,units=Number(x.units)||0;
   g.total+=amount;g.count++;
   const productName=String(x.name||'Produk tidak diketahui');
   const p=g.products.get(productName)||{qty:0,total:0,count:0};
-  p.qty+=Number(x.units)||0;p.total+=amount;p.count++;g.products.set(productName,p);
+  p.qty+=units;p.total+=amount;p.count++;g.products.set(productName,p);
+  const productKey=String(x.productId||productName);
+  if(!comparison.has(productKey))comparison.set(productKey,{name:productName,suppliers:new Map()});
+  const c=comparison.get(productKey);
+  if(!c.suppliers.has(supplierKey))c.suppliers.set(supplierKey,{name:label,units:0,total:0,lastDate:0,lastCost:null});
+  const v=c.suppliers.get(supplierKey),date=Date.parse(x.date||'')||0;
+  v.units+=units;v.total+=amount;
+  if(date>=v.lastDate){v.lastDate=date;v.lastCost=units>0?amount/units:null}
  }
  const rows=[...groups.values()].sort((a,b)=>b.total-a.total);
  const grand=rows.reduce((n,g)=>n+g.total,0);
- const periodLabel={all:'Semua periode',today:'Hari ini', '7days':'7 hari terakhir',month:'Bulan ini'}[period]||'Semua periode';
- $('supplierReport').innerHTML=rows.length?'<div class="history"><div class="row between"><b>Total pembelian • '+periodLabel+'</b><b>'+money(grand)+'</b></div><div class="muted">'+purchases.length+' catatan pembelian • '+rows.length+' kelompok pemasok</div></div>'+rows.map(g=>'<div class="history"><div class="row between"><b>'+esc(g.name)+'</b><b>'+money(g.total)+'</b></div><div class="muted">'+g.count+' catatan pembelian</div><div style="margin-top:7px;font-size:13px"><b>Produk paling sering dibeli</b>'+[...g.products.entries()].sort((a,b)=>b[1].count-a[1].count||b[1].total-a[1].total).slice(0,3).map(([name,p])=>'<div class="row between"><span>'+esc(name)+' • '+p.count+' kali / '+p.qty+' satuan</span><span>'+money(p.total)+'</span></div>').join('')+'</div></div>').join(''):'<div class="empty">Belum ada transaksi pembelian pada periode '+periodLabel.toLowerCase()+'.</div>';
+ const periodLabel={all:'Semua periode',today:'Hari ini','7days':'7 hari terakhir',month:'Bulan ini'}[period]||'Semua periode';
+ const comparisons=[...comparison.values()].filter(c=>c.suppliers.size>1).sort((a,b)=>a.name.localeCompare(b.name,'id'));
+ const comparisonHtml=comparisons.length?'<div class="history"><b>Perbandingan modal antar pemasok</b><div class="muted" style="margin:5px 0 8px">Hanya produk yang pernah dibeli dari lebih dari satu pemasok. Modal rata-rata dihitung per satuan stok.</div>'+comparisons.map(c=>'<div style="padding:8px 0;border-top:1px solid #e5e7eb"><b>'+esc(c.name)+'</b>'+[...c.suppliers.values()].sort((a,b)=>(a.units? a.total/a.units:Infinity)-(b.units?b.total/b.units:Infinity)).map(v=>'<div class="row between" style="gap:8px;margin-top:5px"><span>'+esc(v.name)+'<span class="muted"> • '+v.units+' satuan</span></span><span style="text-align:right"><b>'+money(v.units?v.total/v.units:0)+'/satuan</b><div class="muted">Terakhir: '+(v.lastCost===null?'—':money(v.lastCost))+'</div></span></div>').join('')+'</div>').join('')+'</div>':'';
+ $('supplierReport').innerHTML=rows.length?'<div class="history"><div class="row between"><b>Total pembelian • '+periodLabel+'</b><b>'+money(grand)+'</b></div><div class="muted">'+purchases.length+' catatan pembelian • '+rows.length+' kelompok pemasok</div></div>'+rows.map(g=>'<div class="history"><div class="row between"><b>'+esc(g.name)+'</b><b>'+money(g.total)+'</b></div><div class="muted">'+g.count+' catatan pembelian</div><div style="margin-top:7px;font-size:13px"><b>Produk paling sering dibeli</b>'+[...g.products.entries()].sort((a,b)=>b[1].count-a[1].count||b[1].total-a[1].total).slice(0,3).map(([name,p])=>'<div class="row between"><span>'+esc(name)+' • '+p.count+' kali / '+p.qty+' satuan</span><span>'+money(p.total)+'</span></div>').join('')+'</div></div>').join('')+comparisonHtml:'<div class="empty">Belum ada transaksi pembelian pada periode '+periodLabel.toLowerCase()+'.</div>';
 }
 function editPurchase(id){
  const x=(data.purchases||[]).find(v=>v.id===id);if(!x)return;
