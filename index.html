@@ -645,11 +645,12 @@ $('mergeBackup').addEventListener('click',()=>{
   const deletedLocally=new Set(localDeleteLogs.filter(log=>Date.parse(log.date)>=backupTime).map(log=>log.productId));
   const incomingDeleteLogs=(normalizedIncoming.stockLogs||[]).filter(log=>log&&log.type==='product-deleted'&&typeof log.productId==='string'&&Number.isFinite(Date.parse(log.date)));
   const incomingDeletedIds=new Set(incomingDeleteLogs.map(log=>log.productId));
+  const pendingIncomingDeletes=[];
   for(const log of incomingDeleteLogs){
     const deletedAt=Date.parse(log.date),localProduct=data.products.find(p=>p.id===log.productId);
     if(!localProduct||deletedLocally.has(log.productId))continue;
     const latestLocalChange=(data.stockLogs||[]).filter(item=>item&&item.productId===log.productId&&Number.isFinite(Date.parse(item.date))).reduce((latest,item)=>Math.max(latest,Date.parse(item.date)),0);
-    if(latestLocalChange<=deletedAt){data.products=data.products.filter(p=>p.id!==log.productId);delete cart[log.productId]}
+    if(latestLocalChange<=deletedAt)pendingIncomingDeletes.push(log.productId);
   }
   const productMatches=[],claimedTargets=new Set();
   for(const src of normalizedIncoming.products){
@@ -665,6 +666,7 @@ $('mergeBackup').addEventListener('click',()=>{
     if(dst)claimedTargets.add(dst.id);
     productMatches.push({src,dst});
   }
+  for(const deletedId of pendingIncomingDeletes){data.products=data.products.filter(p=>p.id!==deletedId);delete cart[deletedId]}
   let protectedStock=0;
   for(const {src,dst} of productMatches){
     if(dst){
