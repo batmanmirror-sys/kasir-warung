@@ -28,6 +28,9 @@ Barcode tidak otomatis mencari nama atau harga produk dari internet. Produk perl
 - Untuk pindah HP secara bergantian, impor backup terakhir terlebih dahulu sebelum membuat backup berikutnya.
 - Jangan menghapus data situs/browser sebelum memastikan file backup tersedia.
 
+## Rencana sinkronisasi antar-HP
+Sinkronisasi cloud belum aktif. Rancangan teknis dan aturan keselamatan data dicatat di [SYNC_PLAN.md](./SYNC_PLAN.md). Data lokal tetap menjadi sumber data aktif sampai koneksi cloud benar-benar dikonfigurasi dan diuji.
+
 ## Catatan versi uji
 Aplikasi ini masih perlu diuji dengan transaksi nyata bernilai kecil terlebih dahulu. Periksa penambahan produk, stok masuk, penjualan, pembayaran sebagian, barang expired, pengeluaran, serta backup dan pemulihan sebelum dipakai sebagai catatan utama warung.
 
