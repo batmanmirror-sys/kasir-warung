@@ -24,7 +24,7 @@
 <div id="scannerModal" style="display:none;position:fixed;inset:0;background:#000b;z-index:1000;padding:12px;overflow:auto"><div class="card" style="max-width:560px;margin:3vh auto"><div class="row between"><h3 style="margin:0">Pemindai barcode</h3><button id="closeScanner" class="secondary small" type="button">Tutup</button></div><p class="muted">Pemindai kamera otomatis browser dinonaktifkan sementara. Untuk membaca barcode, tekan tombol Ambil foto barcode di bawah. Kamera hanya akan dibuka setelah tombol ditekan.</p><video id="scannerVideo" style="display:none" autoplay muted playsinline></video><div id="scannerStatus" class="scan-status" style="margin-top:10px">Siap. Tekan Ambil foto barcode untuk melanjutkan.</div><div class="scan-actions" style="margin-top:10px"><button id="photoScanButton" class="primary" type="button">📷 Ambil foto barcode</button><input id="photoScanInput" type="file" accept="image/*" capture="environment" style="display:none"><button id="resumeScanner" type="button" style="display:none">Lanjut scan</button><button id="newBarcodeProduct" class="secondary" type="button" style="display:none">Daftarkan produk ini</button></div><p class="muted">Pastikan barcode terlihat jelas, tidak miring, dan mendapat pencahayaan cukup. Kode juga bisa dimasukkan secara manual pada kolom barcode produk atau kolom pencarian kasir.</p></div></div>
 <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
 <script>
-const KEY='kasirWarung_v1', $=id=>document.getElementById(id), money=n=>'Rp'+Number(n||0).toLocaleString('id-ID'), uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const KEY='kasirWarung_v1', $=id=>document.getElementById(id), money=n=>'Rp'+Number(n||0).toLocaleString('id-ID'), uid=()=>syncMeta.deviceId.slice(0,8)+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9);
 const BACKUP_KEY='kasirWarung_lastBackupAt',BACKUP_SEQ_KEY='kasirWarung_backupSeq',localDay=d=>{const x=d||new Date();return [x.getFullYear(),String(x.getMonth()+1).padStart(2,'0'),String(x.getDate()).padStart(2,'0')].join('-')};
 let lastBackupAt=localStorage.getItem(BACKUP_KEY)||'',lastBackupSeq=Math.max(0,Number(localStorage.getItem(BACKUP_SEQ_KEY)||0));
 const SYNC_META_KEY='kasirWarung_sync_meta_v1';
@@ -307,7 +307,7 @@ $('checkout').addEventListener('click',()=>{
  if(!Number.isSafeInteger(paid)||paid<0){alert('Uang diterima tidak valid.');return}
  const change=Math.max(0,paid-total),due=Math.max(0,total-paid);
  if(change>cashPart){alert('Kelebihan pembayaran harus berasal dari uang tunai. Periksa kembali jumlah QRIS dan tunai.');return}
- const invoice='KW-'+Date.now().toString().slice(-8),date=new Date().toISOString();
+ const invoice='KW-'+Date.now().toString().slice(-8)+'-'+syncMeta.deviceId.slice(0,6).toUpperCase()+'-'+Math.random().toString(36).slice(2,5).toUpperCase(),date=new Date().toISOString();
  const payments=method==='mixed'?[...(cashPart?[{method:'cash',amount:cashPart}]:[]),...(qrisPart?[{method:'qris',amount:qrisPart}]:[])]:[{method,amount:paid}];
  const customer=due>0?prompt('Nama pelanggan yang berutang?',''):null;if(due>0&&customer===null){alert('Transaksi dibatalkan. Keranjang tetap tersimpan.');return}if(due>0&&!customer.trim()){alert('Nama pelanggan wajib diisi jika pembayaran belum lunas. Transaksi dibatalkan; keranjang tetap tersimpan.');return}
  const stockBefore=items.map(i=>{const p=data.products.find(x=>x.id===i.id);return {p,stock:p.stock}});
