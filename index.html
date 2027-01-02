@@ -101,7 +101,7 @@ function validBackup(n){
    if(typeof row.id==='string'){if(seen.has(row.id))return false;seen.add(row.id)}
    if(!validOptionalNumber(row,numeric,{allowNegative:negative}))return false;
    for(const field of dates)if(row[field]!==undefined&&!validDate(row[field]))return false;
-   for(const field of strings)if(row[field]!==undefined&&typeof row[field]!=='string')return false;
+   for(const field of strings)if(row[field]!==undefined&&row[field]!==null&&typeof row[field]!=='string')return false;
   }
   return true;
  };
