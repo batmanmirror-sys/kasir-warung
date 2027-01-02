@@ -75,7 +75,7 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 function validBackup(n){if(!n||!Array.isArray(n.products)||!Array.isArray(n.sales))return false;const ids=new Set(),codes=new Set();for(const p of n.products){if(!p||typeof p.id!=='string'||!p.id||typeof p.name!=='string'||!p.name.trim()||!Number.isSafeInteger(p.price)||p.price<0||!Number.isSafeInteger(p.stock)||p.stock<0)return false;if(ids.has(p.id))return false;ids.add(p.id);if(p.barcode!=null&&typeof p.barcode!=='string')return false;const b=String(p.barcode||'').trim();if(b&&codes.has(b))return false;if(b)codes.add(b)}for(const s of n.sales){if(!s||typeof s.invoice!=='string'||!s.invoice||!s.date||!Number.isFinite(Date.parse(s.date))||!Array.isArray(s.items)||!s.items.length)return false;let total=0;for(const i of s.items){if(!i||typeof i.name!=='string'||!Number.isSafeInteger(i.price)||i.price<0||!Number.isSafeInteger(i.qty)||i.qty<1||!Number.isSafeInteger(i.subtotal)||i.subtotal<0)return false;total+=i.subtotal}if(!Number.isSafeInteger(s.total)||s.total!==total||(s.paid!==undefined&&(!Number.isSafeInteger(s.paid)||s.paid<0))||(s.change!==undefined&&(!Number.isSafeInteger(s.change)||s.change!==Math.max(0,(Number.isSafeInteger(s.paid)?s.paid:s.total)-s.total))))return false}return true}
 function sum(){return Object.entries(cart).reduce((n,[id,v])=>n+(data.products.find(x=>x.id===id)?(typeof v==='number'?data.products.find(x=>x.id===id).price*v:v.subtotal):0),0)}
 let activeCategory='Semua';function filterCategory(cat){activeCategory=cat;renderResults()}function renderResults(){let cats=['Semua',...new Set(data.products.map(p=>p.category||'Belum Dikelompokkan'))];$('categoryFilters').innerHTML=cats.map(cat=>'<button class="small '+(activeCategory===cat?'primary':'secondary')+'" onclick="filterCategory(\''+esc(cat).replace(/'/g,'&#39;')+'\')">'+esc(cat)+'</button>').join('');let q=$('search').value.trim().toLowerCase(),a=data.products.filter(p=>(activeCategory==='Semua'||(p.category||'Belum Dikelompokkan')===activeCategory)&&(!q||p.name.toLowerCase().includes(q)||String(p.barcode||'').toLowerCase().includes(q)));if(!q&&activeCategory==='Semua'){const freq={};data.sales.forEach(s=>s.items.forEach(i=>freq[i.id]=(freq[i.id]||0)+i.qty));a.sort((x,y)=>(freq[y.id]||0)-(freq[x.id]||0))}$('results').innerHTML=a.map(p=>`<div class="product"><div class="info"><div class="name">${esc(p.name)}</div><div class="muted">${money(p.price)} / ${esc(p.unitName||'pcs')}${(p.bulkPricing||[]).length?' • Paket jumlah: '+p.bulkPricing.slice().sort((x,y)=>x.qty-y.qty).map(t=>t.qty+'='+money(t.price)).join(' / '):''}${(p.packages||[]).some(x=>x.sell)?' • '+p.packages.filter(x=>x.sell).map(x=>x.name+' '+money(x.salePrice)).join(' / '):''} • stok ${p.stock} ${esc(p.unitName||'pcs')}</div>${p.minStock>0&&p.stock<=p.minStock?`<div style="color:#dc2626 !important;font-weight:800;font-size:13px;margin-top:3px">⚠ STOK MENIPIS — batas minimum ${p.minStock} ${esc(p.unitName||'pcs')}</div>`:''}</div><button class="primary small" ${(p.stock<1&&!p.isConsignment)?'disabled':''} onclick="add('${p.id}')">Tambah</button></div>`).join('')||'<div class="empty">Produk tidak ditemukan. Tambahkan di menu Produk & Stok.</div>'}
-function parseBulkPricing(raw){const out=[],seen=new Set();if(!String(raw||'').trim())return out;for(const part of String(raw).split(';')){const m=part.trim().match(/^(\d+)\s*=\s*(\d+)$/);if(!m)throw new Error('Format harga paket salah. Contoh: 2=1000; 3=1000');const qty=Number(m[1]),price=Number(m[2]);if(!Number.isSafeInteger(qty)||qty<2||!Number.isSafeInteger(price)||price<0||seen.has(qty))throw new Error('Jumlah paket harus unik (minimal 2) dan harga harus rupiah bulat 0 atau lebih.');seen.add(qty);out.push({qty,price})}return out}\nfunction priceForQty(p,qty){if(!Number.isSafeInteger(qty)||qty<1||!Number.isSafeInteger(p.price)||p.price<0)return NaN;let remaining=qty,total=0,tiers=(p.bulkPricing||[]).slice().sort((a,b)=>b.qty-a.qty);for(const t of tiers){if(!Number.isSafeInteger(t.qty)||t.qty<2||!Number.isSafeInteger(t.price)||t.price<0)return NaN;const count=Math.floor(remaining/t.qty);if(count>0){const part=count*t.price;if(!Number.isSafeInteger(part)||!Number.isSafeInteger(total+part))return NaN;total+=part;remaining-=count*t.qty}}const rest=remaining*p.price;if(!Number.isSafeInteger(rest)||!Number.isSafeInteger(total+rest))return NaN;return total+rest}function add(id){let p=data.products.find(x=>x.id===id);if(!p)return;let choices=[{name:p.unitName||'pcs',units:1,price:p.price}];(p.packages||[]).filter(x=>x.sell).forEach(x=>choices.push({name:x.name,units:x.units,price:Number.isSafeInteger(x.salePrice)?x.salePrice:p.price*x.units}));let pick=1;if(choices.length>1){const msg='Penjualan '+p.name+'\\n'+choices.map((x,i)=>(i+1)+' = '+x.name+' ('+x.units+' '+p.unitName+', '+money(x.price)+')').join('\\n');pick=Number(prompt(msg,'1'));if(!Number.isInteger(pick)||pick<1||pick>choices.length)return}const ch=choices[pick-1];let addQty=ch.units,addPrice=ch.price;if(ch.units===1&&(p.bulkPricing||[]).length){const tiers=p.bulkPricing.slice().sort((a,b)=>a.qty-b.qty).map(t=>t.qty+' '+(p.unitName||'pcs')+' = '+money(t.price)).join('\\n');const q=Number(prompt('Jumlah '+(p.unitName||'pcs')+' yang dijual?\\nHarga paket tersedia:\\n'+tiers,'1'));if(!Number.isSafeInteger(q)||q<1)return;addQty=q;addPrice=priceForQty(p,q)}const old=cart[id]||{qty:0,subtotal:0,labels:[]},oldQty=typeof old==='number'?old:old.qty,oldSubtotal=typeof old==='number'?old*p.price:old.subtotal;if(!Number.isSafeInteger(addQty)||addQty<1||!Number.isSafeInteger(addPrice)||addPrice<0||!Number.isSafeInteger(oldQty+addQty)||!Number.isSafeInteger(oldSubtotal+addPrice)){alert('Jumlah atau harga penjualan melebihi batas angka aman. Keranjang tidak diubah.');return}if(!p.isConsignment&&oldQty+addQty>p.stock){alert('Stok tidak cukup.');return}const next=typeof old==='number'?{qty:old,subtotal:oldSubtotal,labels:[]}:old;next.qty+=addQty;next.subtotal+=addPrice;next.labels.push({name:ch.name,units:addQty,price:addPrice});cart[id]=next;renderCart()}
+function parseBulkPricing(raw){const out=[],seen=new Set();if(!String(raw||'').trim())return out;for(const part of String(raw).split(';')){const m=part.trim().match(/^(\d+)\s*=\s*(\d+)$/);if(!m)throw new Error('Format harga paket salah. Contoh: 2=1000; 3=1000');const qty=Number(m[1]),price=Number(m[2]);if(!Number.isSafeInteger(qty)||qty<2||!Number.isSafeInteger(price)||price<0||seen.has(qty))throw new Error('Jumlah paket harus unik (minimal 2) dan harga harus rupiah bulat 0 atau lebih.');seen.add(qty);out.push({qty,price})}return out}\nfunction priceForQty(p,qty){if(!Number.isSafeInteger(qty)||qty<1||!Number.isSafeInteger(p.price)||p.price<0)return NaN;let remaining=qty,total=0,tiers=(p.bulkPricing||[]).slice().sort((a,b)=>b.qty-a.qty);for(const t of tiers){if(!Number.isSafeInteger(t.qty)||t.qty<2||!Number.isSafeInteger(t.price)||t.price<0)return NaN;const count=Math.floor(remaining/t.qty);if(count>0){const part=count*t.price;if(!Number.isSafeInteger(part)||!Number.isSafeInteger(total+part))return NaN;total+=part;remaining-=count*t.qty}}const rest=remaining*p.price;if(!Number.isSafeInteger(rest)||!Number.isSafeInteger(total+rest))return NaN;return total+rest}function add(id){let p=data.products.find(x=>x.id===id);if(!p)return;let choices=[{name:p.unitName||'pcs',units:1,price:p.price}];(p.packages||[]).filter(x=>x.sell).forEach(x=>choices.push({name:x.name,units:x.units,price:Number.isSafeInteger(x.salePrice)?x.salePrice:p.price*x.units}));let pick=1;if(choices.length>1){const msg='Penjualan '+p.name+'\n'+choices.map((x,i)=>(i+1)+' = '+x.name+' ('+x.units+' '+p.unitName+', '+money(x.price)+')').join('\n');pick=Number(prompt(msg,'1'));if(!Number.isInteger(pick)||pick<1||pick>choices.length)return}const ch=choices[pick-1];let addQty=ch.units,addPrice=ch.price;if(ch.units===1&&(p.bulkPricing||[]).length){const tiers=p.bulkPricing.slice().sort((a,b)=>a.qty-b.qty).map(t=>t.qty+' '+(p.unitName||'pcs')+' = '+money(t.price)).join('\n');const q=Number(prompt('Jumlah '+(p.unitName||'pcs')+' yang dijual?\nHarga paket tersedia:\n'+tiers,'1'));if(!Number.isSafeInteger(q)||q<1)return;addQty=q;addPrice=priceForQty(p,q)}const old=cart[id]||{qty:0,subtotal:0,labels:[]},oldQty=typeof old==='number'?old:old.qty,oldSubtotal=typeof old==='number'?old*p.price:old.subtotal;if(!Number.isSafeInteger(addQty)||addQty<1||!Number.isSafeInteger(addPrice)||addPrice<0||!Number.isSafeInteger(oldQty+addQty)||!Number.isSafeInteger(oldSubtotal+addPrice)){alert('Jumlah atau harga penjualan melebihi batas angka aman. Keranjang tidak diubah.');return}if(!p.isConsignment&&oldQty+addQty>p.stock){alert('Stok tidak cukup.');return}const next=typeof old==='number'?{qty:old,subtotal:oldSubtotal,labels:[]}:old;next.qty+=addQty;next.subtotal+=addPrice;next.labels.push({name:ch.name,units:addQty,price:addPrice});cart[id]=next;renderCart()}
 function qty(id,d){
  const p=data.products.find(x=>x.id===id),v=cart[id];if(!p||!v)return;
  const oldQty=typeof v==='number'?v:v.qty,oldSub=typeof v==='number'?v*p.price:v.subtotal,n=oldQty+d;
@@ -158,24 +158,24 @@ function renderSuppliers(){
  const suppliers=Array.isArray(data.suppliers)?data.suppliers:[];
  $('batchSupplier').innerHTML='<option value="">Pemasok tidak dicatat</option>'+suppliers.map(v=>'<option value="'+esc(v.id)+'">'+esc(v.name)+'</option>').join('');
  $('supplierList').innerHTML=suppliers.map(v=>{const count=(data.purchases||[]).filter(x=>x.supplierId===v.id).length;return '<div class="history"><div class="row between"><b>'+esc(v.name)+'</b><button class="danger small" onclick="removeSupplier(\''+v.id+'\')">Hapus</button></div><div class="muted">'+esc(v.note||'Tanpa catatan')+' • '+count+' transaksi pembelian</div></div>'}).join('')||'<div class="empty">Belum ada pemasok. Tambahkan toko tempat kulakan.</div>';
- $('supplierPurchaseHistory').innerHTML=(data.purchases||[]).slice().reverse().slice(0,80).map(x=>'<div class="history"><div class="row between"><b>'+esc(x.name)+'</b><div class="row"><b>'+money(x.total)+'</b><button class="secondary small" onclick="editPurchase(\\''+x.id+'\\')">Koreksi</button></div></div><div class="muted">'+esc(x.supplierName||'Pemasok tidak dicatat')+' • '+x.packageQty+' '+esc(x.packageName)+' = '+x.units+' satuan • '+new Date(x.date).toLocaleString('id-ID')+'</div></div>').join('')||'<div class="empty">Belum ada pembelian.</div>';
+ $('supplierPurchaseHistory').innerHTML=(data.purchases||[]).slice().reverse().slice(0,80).map(x=>'<div class="history"><div class="row between"><b>'+esc(x.name)+'</b><div class="row"><b>'+money(x.total)+'</b><button class="secondary small" onclick="editPurchase(\''+x.id+'\')">Koreksi</button></div></div><div class="muted">'+esc(x.supplierName||'Pemasok tidak dicatat')+' • '+x.packageQty+' '+esc(x.packageName)+' = '+x.units+' satuan • '+new Date(x.date).toLocaleString('id-ID')+'</div></div>').join('')||'<div class="empty">Belum ada pembelian.</div>';
 }
 function editPurchase(id){
  const x=(data.purchases||[]).find(v=>v.id===id);if(!x)return;
  const p=data.products.find(v=>v.id===x.productId);if(!p){alert('Produk asal pembelian tidak ditemukan.');return}
  const qtyRaw=prompt('Koreksi jumlah kemasan untuk '+x.name+' ('+x.packageName+').',String(x.packageQty));if(qtyRaw===null)return;
- if(!/^\\d+$/.test(qtyRaw.trim())||!Number.isSafeInteger(Number(qtyRaw))||Number(qtyRaw)<1){alert('Jumlah kemasan harus bilangan bulat positif.');return}
+ if(!/^\d+$/.test(qtyRaw.trim())||!Number.isSafeInteger(Number(qtyRaw))||Number(qtyRaw)<1){alert('Jumlah kemasan harus bilangan bulat positif.');return}
  const qty=Number(qtyRaw),unitPerPack=Number(x.units)/Math.max(1,Number(x.packageQty)||1),newUnits=qty*unitPerPack;
  if(!Number.isSafeInteger(unitPerPack)||unitPerPack<1||!Number.isSafeInteger(newUnits)){alert('Isi kemasan pembelian lama tidak valid.');return}
  const totalRaw=prompt('Koreksi total modal pembelian (Rp).',String(x.total));if(totalRaw===null)return;
- if(!/^\\d+$/.test(totalRaw.trim())||!Number.isSafeInteger(Number(totalRaw))){alert('Total modal harus angka rupiah bulat.');return}
+ if(!/^\d+$/.test(totalRaw.trim())||!Number.isSafeInteger(Number(totalRaw))){alert('Total modal harus angka rupiah bulat.');return}
  const newTotal=Number(totalRaw),deltaUnits=newUnits-Number(x.units),oldStock=Number(p.stock)||0,newStock=oldStock+deltaUnits;
  if(!Number.isSafeInteger(newStock)||newStock<0){alert('Stok saat ini tidak cukup untuk mengurangi jumlah pembelian. Koreksi dibatalkan.');return}
  const oldCost=Number(p.cost)||0,adjustedValue=oldStock*oldCost+(newTotal-Number(x.total||0));
  if(!Number.isSafeInteger(adjustedValue)||adjustedValue<0){alert('Koreksi modal menghasilkan nilai stok tidak valid.');return}
  const newCost=newStock>0?Math.round(adjustedValue/newStock):0;
  if(!Number.isSafeInteger(newCost)||newCost<0){alert('Modal rata-rata hasil koreksi tidak valid.');return}
- if(!confirm('Terapkan koreksi pembelian '+x.name+'?\\nJumlah: '+x.packageQty+' menjadi '+qty+' '+x.packageName+'\\nTotal modal: '+money(x.total)+' menjadi '+money(newTotal)+'\\nStok akan berubah '+(deltaUnits>=0?'+':'')+deltaUnits+' satuan.'))return;
+ if(!confirm('Terapkan koreksi pembelian '+x.name+'?\nJumlah: '+x.packageQty+' menjadi '+qty+' '+x.packageName+'\nTotal modal: '+money(x.total)+' menjadi '+money(newTotal)+'\nStok akan berubah '+(deltaUnits>=0?'+':'')+deltaUnits+' satuan.'))return;
  const previous=JSON.parse(JSON.stringify(data));
  try{
   p.stock=newStock;p.cost=newCost;x.packageQty=qty;x.units=newUnits;x.total=newTotal;x.costPerUnit=newUnits?newTotal/newUnits:0;
@@ -192,9 +192,9 @@ $('supplierForm').addEventListener('submit',e=>{e.preventDefault();const name=$(
 function buyStock(id){
  const p=data.products.find(x=>x.id===id);if(!p)return;
  if(p.isConsignment){alert('Barang titipan tidak memakai stok milik warung.');return}
- const suppliers=Array.isArray(data.suppliers)?data.suppliers:[];let supplier=null;if(suppliers.length){const choice=Number(prompt('Pemasok untuk pembelian '+p.name+'\\n'+suppliers.map((x,i)=>(i+1)+' = '+x.name).join('\\n')+'\\n0 = Tidak dicatat','1'));if(!Number.isInteger(choice)||choice<0||choice>suppliers.length)return;if(choice>0)supplier=suppliers[choice-1]}
+ const suppliers=Array.isArray(data.suppliers)?data.suppliers:[];let supplier=null;if(suppliers.length){const choice=Number(prompt('Pemasok untuk pembelian '+p.name+'\n'+suppliers.map((x,i)=>(i+1)+' = '+x.name).join('\n')+'\n0 = Tidak dicatat','1'));if(!Number.isInteger(choice)||choice<0||choice>suppliers.length)return;if(choice>0)supplier=suppliers[choice-1]}
  const opts=[{name:p.unitName||'pcs',units:1},...(p.packages||[]).filter(x=>x.buy)];
- const pick=opts.length>1?Number(prompt('Pembelian '+p.name+'\\n'+opts.map((x,i)=>(i+1)+' = '+x.name+' (isi '+x.units+' '+p.unitName+')').join('\\n'),'1')):1;
+ const pick=opts.length>1?Number(prompt('Pembelian '+p.name+'\n'+opts.map((x,i)=>(i+1)+' = '+x.name+' (isi '+x.units+' '+p.unitName+')').join('\n'),'1')):1;
  if(!Number.isInteger(pick)||pick<1||pick>opts.length)return;
  const o=opts[pick-1],q=Number(prompt('Jumlah '+o.name+' yang dibeli?','1'));
  if(!Number.isSafeInteger(q)||q<1){alert('Jumlah pembelian harus bilangan bulat positif.');return}
@@ -206,7 +206,7 @@ function buyStock(id){
  const suggested=oldCost*units,defaultTotal=Number.isSafeInteger(suggested)?String(suggested):'';
  const rawTotal=prompt('Total harga modal untuk '+q+' '+o.name+' (Rp)',defaultTotal);
  if(rawTotal===null)return;
- if(!/^\\d+$/.test(rawTotal.trim())){alert('Total modal harus diisi dengan angka rupiah bulat 0 atau lebih. Stok tidak diubah.');return}
+ if(!/^\d+$/.test(rawTotal.trim())){alert('Total modal harus diisi dengan angka rupiah bulat 0 atau lebih. Stok tidak diubah.');return}
  const total=Number(rawTotal.trim());
  if(!Number.isSafeInteger(total)||total<0){alert('Total modal melebihi batas angka aman. Stok tidak diubah.');return}
  const weightedCost=oldValue+total;
@@ -245,11 +245,11 @@ function editPrice(id){
  const rawCost=prompt('Modal baru per '+unit+' untuk '+p.name+' (Rp). Nilai aset stok tersisa akan dihitung ulang.',String(p.cost||0));
  if(rawCost===null)return;
  const cost=Number(rawCost.trim());
- if(!/^\\d+$/.test(rawCost.trim())||!Number.isSafeInteger(cost)||cost<0){alert('Modal harus berupa angka rupiah bulat 0 atau lebih. Harga belum diubah.');return}
+ if(!/^\d+$/.test(rawCost.trim())||!Number.isSafeInteger(cost)||cost<0){alert('Modal harus berupa angka rupiah bulat 0 atau lebih. Harga belum diubah.');return}
  const rawPrice=prompt('Harga jual baru per '+unit+' untuk '+p.name+' (Rp)',String(p.price||0));
  if(rawPrice===null)return;
  const price=Number(rawPrice.trim());
- if(!/^\\d+$/.test(rawPrice.trim())||!Number.isSafeInteger(price)||price<0){alert('Harga jual harus berupa angka rupiah bulat 0 atau lebih. Harga belum diubah.');return}
+ if(!/^\d+$/.test(rawPrice.trim())||!Number.isSafeInteger(price)||price<0){alert('Harga jual harus berupa angka rupiah bulat 0 atau lebih. Harga belum diubah.');return}
  const packages=(p.packages||[]).map(x=>({...x}));
  const sellPackages=packages.filter(x=>x.sell);
  if(sellPackages.length){
@@ -258,7 +258,7 @@ function editPrice(id){
    if(packageText.trim()){
      const seen=new Set(),updates=[];
      for(const part of packageText.split(';')){
-       const m=part.trim().match(/^(.+?)\\s*=\\s*(\\d+|-)$/);
+       const m=part.trim().match(/^(.+?)\\s*=\\s*(\d+|-)$/);
        if(!m){alert('Format harga kemasan salah. Contoh: renceng=4500; dus=50000. Harga belum diubah.');return}
        const name=m[1].trim().toLowerCase(),value=m[2]==='-'?null:Number(m[2]);
        if(!name||seen.has(name)||(value!==null&&!Number.isSafeInteger(value))){alert('Nama kemasan harus unik dan harga harus angka rupiah bulat. Harga belum diubah.');return}
@@ -275,7 +275,7 @@ function editPrice(id){
  if(!Number.isSafeInteger(oldAsset)||!Number.isSafeInteger(newAsset)){alert('Nilai aset melebihi batas angka aman. Harga tidak diubah.');return}
  p.cost=cost;p.price=price;p.packages=packages;
  if(!persist())return;
- alert('Harga '+p.name+' berhasil diperbarui.\\nModal: '+money(oldCost)+' → '+money(cost)+' per '+unit+'\\nHarga jual: '+money(oldPrice)+' → '+money(price)+' per '+unit+'\\nNilai aset stok tersisa: '+money(oldAsset)+' → '+money(newAsset));
+ alert('Harga '+p.name+' berhasil diperbarui.\nModal: '+money(oldCost)+' → '+money(cost)+' per '+unit+'\nHarga jual: '+money(oldPrice)+' → '+money(price)+' per '+unit+'\nNilai aset stok tersisa: '+money(oldAsset)+' → '+money(newAsset));
 }
 function edit(id){
  const p=data.products.find(x=>x.id===id);if(!p)return;
@@ -333,13 +333,13 @@ function writeOff(id){
  const qText=prompt('Jumlah '+p.name+' yang expired (stok tersedia '+p.stock+')','1');if(qText===null)return;
  const qty=Number(qText);if(!Number.isSafeInteger(qty)||qty<1||qty>p.stock){alert('Jumlah harus 1 sampai '+p.stock+'.');return}
  const date=prompt('Tanggal expired (YYYY-MM-DD)',p.expiryDate||'');if(date===null)return;
- const parsed=/^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(date.trim());
+ const parsed=/^(\d{4})-(\d{2})-(\d{2})$/.exec(date.trim());
  if(!parsed){alert('Tanggal harus memakai format YYYY-MM-DD yang valid. Stok belum diubah.');return}
  const dt=new Date(Number(parsed[1]),Number(parsed[2])-1,Number(parsed[3]));
  if(dt.getFullYear()!==Number(parsed[1])||dt.getMonth()!==Number(parsed[2])-1||dt.getDate()!==Number(parsed[3])){alert('Tanggal expired tidak valid. Stok belum diubah.');return}
  const cost=Number(p.cost)||0,loss=cost*qty;
  if(!Number.isSafeInteger(loss)){alert('Nilai kerugian melebihi batas angka aman. Stok belum diubah.');return}
- if(!confirm('Catat '+qty+' '+p.name+' sebagai barang expired?\\nKerugian modal: '+money(loss)+'\\nStok akan dikurangi.'))return;
+ if(!confirm('Catat '+qty+' '+p.name+' sebagai barang expired?\nKerugian modal: '+money(loss)+'\nStok akan dikurangi.'))return;
  p.stock-=qty;data.stockLogs.push({id:uid(),productId:p.id,name:p.name,type:'expired',qty:-qty,note:'Barang expired',date:new Date().toISOString()});
  data.expiredRecords=data.expiredRecords||[];
  data.expiredRecords.push({id:uid(),productId:p.id,name:p.name,qty,cost,loss,expiryDate:date.trim(),recordedAt:new Date().toISOString()});
