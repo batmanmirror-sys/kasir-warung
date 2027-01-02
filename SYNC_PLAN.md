@@ -50,3 +50,12 @@ Data transaksi dan catatan historis bersifat tambah-saja. Penghapusan atau perub
 
 ## Yang masih diperlukan
 Proyek Firebase milik pengguna dan konfigurasi web Firebase yang sah. File `firestore.rules` yang ada sudah membatasi akses ke UID pemilik, tetapi aturan itu sendiri tidak membuat proyek, akun, atau koneksi cloud.
+
+
+## Akuntansi aset persediaan (implementasi lokal)
+
+- [x] Simpan nilai persediaan tersisa per produk pada `products[].stockValue` agar pembulatan modal rata-rata tidak menghilangkan atau menciptakan nilai aset.
+- [x] Simpan HPP aktual per baris penjualan pada `sales[].items[].costTotal` dan gunakan pada laporan laba.
+- [x] Sesuaikan nilai persediaan untuk pembelian, penjualan, barang expired, opname, dan koreksi pembelian.
+- [x] Pertahankan fallback untuk data lama yang belum memiliki field nilai persediaan/HPP presisi.
+- [ ] Lakukan uji integrasi browser/perangkat dan regresi dengan data uji sebelum mengaktifkan sinkronisasi cloud.
