@@ -35,7 +35,7 @@ Data transaksi dan catatan historis bersifat tambah-saja. Penghapusan atau perub
 - [x] Tambahkan identitas perangkat dan revisi lokal.
 - [x] Tambahkan antrean perubahan lokal (outbox) dan penanda rebuild.
 - [x] Tampilkan status kesiapan sinkronisasi pada menu Cadangan.
-- [ ] Implementasikan rebuild snapshot penuh untuk data lama/antrean yang gagal.
+- [x] Migrasikan ID stabil untuk record lama dan siapkan rebuild snapshot penuh bertahap di perangkat (belum diunggah ke cloud).
 - [ ] Implementasikan adapter Firestore, autentikasi, dan transaksi revision server.
 - [ ] Tambahkan pilihan impor awal yang aman serta login akun warung bersama.
 - [ ] Uji konflik dua perangkat dan seluruh alur transaksi sebelum rilis.
