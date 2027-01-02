@@ -586,10 +586,19 @@ $('mergeBackup').addEventListener('click',()=>{
   const previous=JSON.parse(JSON.stringify(data));
   if(!confirm('Gabungkan backup '+(candidate.exportedAt?new Date(candidate.exportedAt).toLocaleString('id-ID'):'ini')+'?\n\nStok produk yang cocok akan mengikuti angka pada backup.\nRiwayat transaksi digabung tanpa invoice ganda.\nProduk dan riwayat lain di HP ini tetap dipertahankan.\n\nLanjutkan?'))return;
   const backupTime=Date.parse(candidate.exportedAt||'');
-  const deletedLocally=new Set((data.stockLogs||[]).filter(log=>log&&log.type==='product-deleted'&&Number.isFinite(Date.parse(log.date))&&Number.isFinite(backupTime)&&Date.parse(log.date)>=backupTime).map(log=>log.productId));
+  const localDeleteLogs=(data.stockLogs||[]).filter(log=>log&&log.type==='product-deleted'&&typeof log.productId==='string'&&Number.isFinite(Date.parse(log.date)));
+  const deletedLocally=new Set(localDeleteLogs.filter(log=>Date.parse(log.date)>=backupTime).map(log=>log.productId));
+  const incomingDeleteLogs=(normalizedIncoming.stockLogs||[]).filter(log=>log&&log.type==='product-deleted'&&typeof log.productId==='string'&&Number.isFinite(Date.parse(log.date)));
+  const incomingDeletedIds=new Set(incomingDeleteLogs.map(log=>log.productId));
+  for(const log of incomingDeleteLogs){
+    const deletedAt=Date.parse(log.date),localProduct=data.products.find(p=>p.id===log.productId);
+    if(!localProduct||deletedLocally.has(log.productId))continue;
+    const latestLocalChange=(data.stockLogs||[]).filter(item=>item&&item.productId===log.productId&&Number.isFinite(Date.parse(item.date))).reduce((latest,item)=>Math.max(latest,Date.parse(item.date)),0);
+    if(latestLocalChange<=deletedAt){data.products=data.products.filter(p=>p.id!==log.productId);delete cart[log.productId]}
+  }
   const productMatches=[],claimedTargets=new Set();
   for(const src of normalizedIncoming.products){
-    if(deletedLocally.has(src.id)){continue}
+    if(deletedLocally.has(src.id)||incomingDeletedIds.has(src.id)){continue}
     let dst=data.products.find(p=>p.id===src.id);
     if(!dst){
       const sourceCodes=new Set(productBarcodes(src));
