@@ -61,7 +61,7 @@ function normalizeProduct(p){
   p.isConsignment=!!p.isConsignment;p.minStock=Math.max(0,Number(p.minStock)||0);p.supplierCost=Math.max(0,Number(p.supplierCost)||0);p.stock=Math.max(0,Number(p.stock)||0);p.price=Math.max(0,Number(p.price)||0);p.cost=Math.max(0,Number(p.cost)||0);p.stockValue=Number.isSafeInteger(p.stockValue)&&p.stockValue>=0?p.stockValue:Math.round(p.stock*p.cost);
   return p;
 }
-function unitCostTotal(p,qty){const stock=Number(p.stock)||0,value=Number.isSafeInteger(p.stockValue)?p.stockValue:stock*(Number(p.cost)||0);if(!Number.isSafeInteger(qty)||qty<0||qty>stock||!Number.isSafeInteger(value)||value<0)return NaN;if(qty===0)return 0;if(qty===stock)return value;return Math.round(value*qty/stock)}
+function unitCostTotal(p,qty){const stock=Number(p.stock)||0,value=Number.isSafeInteger(p.stockValue)?p.stockValue:stock*(Number(p.cost)||0);if(!Number.isSafeInteger(qty)||qty<0||qty>stock||!Number.isSafeInteger(value)||value<0)return NaN;if(qty===0)return 0;if(qty===stock)return value;const numerator=BigInt(value)*BigInt(qty),denominator=BigInt(stock);return Number((numerator+denominator/2n)/denominator)}
  function saleCostTotal(i){return Number.isSafeInteger(i.costTotal)?i.costTotal:(Number(i.cost)||0)*(Number(i.qty)||0)}
  function normalizeData(x){
   const d={...{schemaVersion:3,products:[],sales:[],expiredRecords:[],purchases:[],stockLogs:[],expenses:[],debts:[],consignments:[],settings:{categories:['Belum Dikelompokkan']}},...(x||{})};
@@ -315,8 +315,9 @@ function adjust(id){
  const reason=prompt('Catatan penyebab selisih (contoh: stok opname, barang rusak, salah hitung)','Stok opname');
  if(reason===null)return;
  const note=reason.trim()||'Stok opname';
- const beforeStock=p.stock;
- p.stock=counted;
+ const beforeStock=p.stock,oldValue=Number.isSafeInteger(p.stockValue)?p.stockValue:beforeStock*(Number(p.cost)||0),deltaValue=counted>=beforeStock?(counted-beforeStock)*(Number(p.cost)||0):-unitCostTotal(p,beforeStock-counted),nextValue=oldValue+deltaValue;
+ if(!Number.isSafeInteger(nextValue)||nextValue<0){alert('Penyesuaian stok menghasilkan nilai aset tidak valid. Stok tidak diubah.');return}
+ p.stock=counted;p.stockValue=nextValue;
  data.stockLogs.push({id:uid(),productId:p.id,name:p.name,type:'adjustment',qty:delta,beforeStock,afterStock:counted,note,date:new Date().toISOString()});
  if(!persist())return;
  alert('Koreksi stok tersimpan.\nStok sebelumnya: '+beforeStock+'\nStok hasil hitung: '+counted+'\nSelisih: '+(delta>0?'+':'')+delta+' '+(p.unitName||'pcs'));
@@ -353,7 +354,7 @@ function editPrice(id){
      }
    }
  }
- const oldCost=Number(p.cost)||0,oldPrice=Number(p.price)||0,oldAsset=(Number(p.stock)||0)*oldCost,newAsset=(Number(p.stock)||0)*cost;
+ const oldCost=Number(p.cost)||0,oldPrice=Number(p.price)||0,oldAsset=Number.isSafeInteger(p.stockValue)?p.stockValue:(Number(p.stock)||0)*oldCost,newAsset=(Number(p.stock)||0)*cost;
  if(!Number.isSafeInteger(oldAsset)||!Number.isSafeInteger(newAsset)){alert('Nilai aset melebihi batas angka aman. Harga tidak diubah.');return}
  p.cost=cost;p.stockValue=(Number(p.stock)||0)*cost;p.price=price;p.packages=packages;
  if(!persist())return;
