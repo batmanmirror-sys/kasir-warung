@@ -553,15 +553,24 @@ $('mergeBackup').addEventListener('click',()=>{
     if(dst)claimedTargets.add(dst.id);
     productMatches.push({src,dst});
   }
+  const backupTime=Date.parse(candidate.exportedAt||'');
+  let protectedStock=0;
   for(const {src,dst} of productMatches){
-    if(dst){const keepId=dst.id;Object.assign(dst,JSON.parse(JSON.stringify(src)));dst.id=keepId;matched++;}
-    else{data.products.push({...src});added++;}
+    if(dst){
+      const keepId=dst.id;
+      const latestLocalStockChange=(data.stockLogs||[]).filter(log=>log&&log.productId===keepId&&Number.isFinite(Date.parse(log.date))).reduce((latest,log)=>Math.max(latest,Date.parse(log.date)),0);
+      const localStockIsNewer=Number.isFinite(backupTime)&&backupTime>0&&latestLocalStockChange>backupTime;
+      const keepStock=Number(dst.stock)||0,keepStockValue=Number.isSafeInteger(dst.stockValue)?dst.stockValue:keepStock*(Number(dst.cost)||0),keepCost=Number(dst.cost)||0;
+      Object.assign(dst,JSON.parse(JSON.stringify(src)));dst.id=keepId;
+      if(localStockIsNewer){dst.stock=keepStock;dst.stockValue=keepStockValue;dst.cost=keepCost;protectedStock++;}
+      matched++;
+    }else{data.products.push({...src});added++;}
   }
   const expiredSeen=new Set((data.expiredRecords||[]).map(x=>x.id));for(const record of (normalizedIncoming.expiredRecords||[])){if(record&&typeof record.id==='string'&&!expiredSeen.has(record.id)){data.expiredRecords=data.expiredRecords||[];data.expiredRecords.push(record);expiredSeen.add(record.id)}}data.expiredRecords=(data.expiredRecords||[]).sort((a,b)=>Date.parse(a.recordedAt||0)-Date.parse(b.recordedAt||0));
   const seen=new Set(data.sales.map(s=>s.invoice));
   for(const sale of normalizedIncoming.sales){if(!seen.has(sale.invoice)){data.sales.push(sale);seen.add(sale.invoice)}}
   for(const k of ['purchases','suppliers','stockLogs','expenses','debts','consignments','cashEntries']){const have=new Set((data[k]||[]).map(x=>x.id).filter(Boolean));for(const row of (normalizedIncoming[k]||[]))if(row&&row.id&&!have.has(row.id)){data[k].push(row);have.add(row.id)}}data.settings={...(data.settings||{}),...(normalizedIncoming.settings||{}),categories:[...new Set([...(data.settings?.categories||[]),...(normalizedIncoming.settings?.categories||[])])]};data.sales.sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));cart={};
-  if(persist()){recordBackupSeq(candidate,candidate.backupSeq);lastBackupAt=candidate.exportedAt||lastBackupAt;try{if(lastBackupAt)localStorage.setItem(BACKUP_KEY,lastBackupAt)}catch(e){}candidate=null;$('restoreFile').value='';alert('Backup berhasil digabungkan. Kode terakhir: KW-'+String(lastBackupSeq).padStart(4,'0')+'. '+matched+' stok produk diperbarui, '+added+' produk ditambahkan, '+incomingSales.length+' transaksi baru masuk.')}else data=previous;
+  if(persist()){recordBackupSeq(candidate,candidate.backupSeq);lastBackupAt=candidate.exportedAt||lastBackupAt;try{if(lastBackupAt)localStorage.setItem(BACKUP_KEY,lastBackupAt)}catch(e){}candidate=null;$('restoreFile').value='';alert('Backup berhasil digabungkan. '+matched+' produk cocok, '+added+' produk ditambahkan, '+incomingSales.length+' transaksi baru masuk. '+protectedStock+' stok produk dipertahankan karena memiliki perubahan lokal yang lebih baru daripada waktu backup.')}else data=previous;
 });
 $('restore').addEventListener('click',()=>{let n=candidate&&(candidate.data||candidate);if(!validBackup(n)){alert('Cadangan tidak valid atau strukturnya rusak. Data saat ini tidak diubah.');return}if((candidate.backupSeq!==undefined||candidate.backupCode!==undefined)&&(!Number.isSafeInteger(candidate.backupSeq)||candidate.backupSeq<1||candidate.backupCode!=='KW-'+String(candidate.backupSeq).padStart(4,'0'))){alert('Metadata urutan backup tidak valid. Pemulihan dibatalkan agar urutan cadangan tidak rusak.');return}if(Number.isInteger(candidate.backupSeq)&&candidate.backupSeq<=processedBackupSeq(candidate)){alert('File '+candidate.backupCode+' dari perangkat asal ini sudah pernah diproses atau lebih lama dari backup terakhir perangkat tersebut. Pemulihan dibatalkan agar data tidak mundur.');return}if(confirm('PERINGATAN: seluruh data di HP ini akan diganti dengan isi backup. Lanjutkan?')){const previous=data;data=normalizeData(n);cart={};if(persist()){if(Number.isInteger(candidate.backupSeq)&&candidate.backupSeq>0){recordBackupSeq(candidate,candidate.backupSeq);lastBackupAt=candidate.exportedAt||lastBackupAt;try{if(lastBackupAt)localStorage.setItem(BACKUP_KEY,lastBackupAt)}catch(e){}}candidate=null;$('restoreFile').value='';alert('Seluruh data berhasil dipulihkan.')}else data=previous;}});
 $('printLatest').addEventListener('click',()=>{const latest=data.sales[data.sales.length-1];if(latest)printSale(latest.invoice);else alert('Belum ada transaksi untuk dicetak.');});
