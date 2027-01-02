@@ -250,7 +250,11 @@ function renderSupplierReport(){
 function editPurchase(id){
  const x=(data.purchases||[]).find(v=>v.id===id);if(!x)return;
  const p=data.products.find(v=>v.id===x.productId);if(!p){alert('Produk asal pembelian tidak ditemukan.');return}
- const purchaseTime=Date.parse(x.date||0),soldAfter=(data.sales||[]).some(s=>Date.parse(s.date||0)>=purchaseTime&&(s.items||[]).some(i=>i.id===p.id));if(soldAfter){alert('Pembelian ini belum bisa dikoreksi otomatis karena produk sudah pernah terjual setelah tanggal pembelian. Koreksi manual berisiko mengubah modal barang terjual dan laba yang sudah tercatat. Stok dan riwayat tidak diubah.');return}
+ const purchaseTime=Date.parse(x.date||0);if(!Number.isFinite(purchaseTime)){alert('Tanggal pembelian tidak valid. Koreksi dibatalkan agar aset stok tidak berubah tanpa dasar.');return}
+ const soldAfter=(data.sales||[]).some(s=>Date.parse(s.date||0)>=purchaseTime&&(s.items||[]).some(i=>i.id===p.id));
+ const laterPurchase=(data.purchases||[]).some(other=>other.id!==x.id&&other.productId===p.id&&Date.parse(other.date||0)>purchaseTime);
+ const laterMovement=(data.stockLogs||[]).some(log=>log.productId===p.id&&Date.parse(log.date||0)>purchaseTime&&['sale','expired','adjustment','purchase','purchase-correction'].includes(log.type));
+ if(soldAfter||laterPurchase||laterMovement){alert('Pembelian ini belum bisa dikoreksi otomatis karena setelah pembelian sudah ada pergerakan stok (penjualan, pembelian lain, expired, atau penyesuaian). Mengubah pembelian lama dapat mengubah modal stok dan laba yang sudah tercatat. Stok dan riwayat tidak diubah.');return}
  const qtyRaw=prompt('Koreksi jumlah kemasan untuk '+x.name+' ('+x.packageName+').',String(x.packageQty));if(qtyRaw===null)return;
  if(!/^\d+$/.test(qtyRaw.trim())||!Number.isSafeInteger(Number(qtyRaw))||Number(qtyRaw)<1){alert('Jumlah kemasan harus bilangan bulat positif.');return}
  const qty=Number(qtyRaw),unitPerPack=Number(x.units)/Math.max(1,Number(x.packageQty)||1),newUnits=qty*unitPerPack;
