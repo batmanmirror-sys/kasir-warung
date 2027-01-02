@@ -63,5 +63,7 @@ Audit awal dilakukan pada `index.html`; bagian implementasi lokal di bawah diper
 - Saat aplikasi dimuat, record lama tanpa ID stabil atau dengan ID duplikat dimigrasikan satu kali dan disimpan kembali ke data lokal. Invoice lama yang sudah ada tidak diubah; invoice yang kosong/duplikat diberi ID baru.
 - Tombol **Siapkan ulang data sinkronisasi** membangun snapshot penuh dalam batch 100 catatan dengan penyimpanan sementara. Antrean lama baru diganti setelah snapshot selesai ditulis; jika kuota gagal, antrean lama dipertahankan.
 - Snapshot penuh diberi penanda `fullSnapshotRequired` dan `needsInitialReview`; ini tetap tidak mengunggah atau menggabungkan data ke cloud.
+- Snapshot lokal disertai manifest SHA-256, jumlah total dan jumlah per koleksi. Tombol pemeriksaan menghitung ulang hash, memvalidasi struktur, dan mendeteksi kunci ganda atau perubahan isi.
+- Jika ada perubahan baru setelah snapshot penuh dibuat, manifest lama dibuang agar pemeriksaan tidak keliru menyatakan antrean baru tetap valid; snapshot harus dibangun ulang.
 - Snapshot lokal masih tunduk pada kapasitas localStorage perangkat. Jika ruang tidak cukup, proses dibatalkan dengan aman; belum ada dukungan snapshot ke server atau upload bertahap.
 - Sebelum cloud diaktifkan, perlu menguji regresi checkout, pembelian dus/renceng, edit harga, pembayaran utang, backup gabung, pemulihan penuh, dan dua perangkat yang mengubah data secara bersamaan.
